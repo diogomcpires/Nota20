@@ -481,16 +481,33 @@
   }
 
   /* página da conta */
+  /* painel do parceiro: só aparece a quem tem um código de parceria ligado ao email da conta */
+  async function painelParceiro() {
+    let d; try { d = await CONTA.rpc("parceria_minha"); } catch (e) { return; }
+    const el = document.getElementById("parc-painel");
+    if (!el || !d || !d.parceiro) return;
+    const eur = (c) => ((c || 0) / 100).toFixed(2).replace(".", ",") + " €";
+    const cods = (d.codigos || []).map((c) => esc(c.codigo)).join(", ");
+    const pct = (d.codigos && d.codigos[0] && d.codigos[0].pct) || 25;
+    const linhas = (d.lista || []).slice(0, 12).map((v) => `<li><span>${esc(new Date(v.data).toLocaleDateString("pt-PT", { day: "numeric", month: "short" }))} · ${v.tipo === "mensal" ? "Mensal" : "Completo"}</span><b class="${v.estado === "pago" ? "" : "pp-x"}">${v.estado === "pago" ? "+" + eur(v.comissao) : "reembolsada"}</b></li>`).join("");
+    el.innerHTML = `<div class="card pp-card">
+      <div class="pp-top"><span class="tile bg-yellow">${icFill("star")}</span><div><b>Painel de parceiro</b><span>Código ${cods} · ${pct}% de cada compra</span></div></div>
+      <div class="pp-stats"><div><b>${d.vendas || 0}</b><span>vendas</span></div><div><b>${eur(d.comissao)}</b><span>comissão total</span></div><div><b>${eur(d.pago)}</b><span>já recebido</span></div><div class="pp-hl"><b>${eur(d.por_receber)}</b><span>por receber</span></div></div>
+      ${linhas ? `<ul class="pp-lista">${linhas}</ul>` : `<p class="small muted" style="margin:0">Ainda não há compras com o teu código. Assim que alguém comprar, aparece aqui.</p>`}
+      <p class="small muted" style="margin:0">Atualiza sozinho a cada compra. O pagamento das comissões é feito no fim de cada mês.</p>
+    </div>`;
+  }
   function renderConta() {
     const u = CONTA.user, p = CONTA.perfil;
     const fmtData = (d) => d ? d.toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
     app.innerHTML = `<div class="wrap" style="padding-bottom:60px;max-width:720px">
       <div class="page-head"><span class="eyebrow">${ic("user", 'width="18" height="18"')} A minha conta</span><h1>${u ? "A tua conta" : "Entrar ou criar conta"}</h1>
       <p>${u ? "O teu progresso fica guardado aqui e acompanha-te em qualquer dispositivo." : "Com uma conta, o teu progresso fica guardado e podes continuar no telemóvel ou no computador. É grátis e não precisa de palavra-passe."}</p></div>
+      ${u ? `<div id="parc-painel"></div>` : ""}
       ${!CONTA.on ? `<div class="card"><p style="margin:0">As contas ainda não estão disponíveis.</p></div>`
         : u ? `<div class="card conta-card">
             <p><b>Email</b><span>${esc(u.email || "")}</span></p>
-            <p><b>Plano</b><span>${p && p.plano === "completo" ? '<span class="chip free">Completo</span>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
+            <p><b>Plano</b><span>${p && p.plano === "mensal" && unlocked() ? '<span class="chip free">Mensal</span> renova todos os meses' : p && p.plano === "completo" ? '<span class="chip free">Completo</span>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
             <p><b>Progresso</b><span>${CONTA.ultima ? `guardado às ${esc(fmtData(CONTA.ultima))}` : "guardado automaticamente"} · ${st.xp} XP</span></p>
             <div class="row mt"><button class="btn btn-ghost btn-sm" type="button" data-act="conta-guardar">Guardar agora</button><button class="btn btn-soft btn-sm" type="button" data-act="conta-sair">Sair</button></div>
             <div class="row mt"><button class="btn btn-yellow btn-sm" type="button" data-act="ir-avaliar">⭐ Avaliar a Nota20</button></div>
@@ -507,6 +524,7 @@
       ${CONTA.user && ["diogomcpires2007@gmail.com", "nota20en@gmail.com"].includes(String(CONTA.user.email || "").toLowerCase()) ? `<a class="btn btn-soft mt" href="#parcerias-admin">${ic("star")} Comissões dos parceiros</a>` : ""}
       <div class="card mt conta-tema"><span><b>Aparência</b><span class="small muted" style="font-weight:600">Tema escuro para estudar à noite.</span></span><button class="btn btn-soft btn-sm" type="button" data-act="tema">${ic("moon")}<span data-tema-lab>${temaEscuro() ? "Tema claro" : "Tema escuro"}</span></button></div>
     </div>`;
+    if (u) painelParceiro();
   }
 
   const GRUPOS = {
@@ -1349,7 +1367,7 @@
       <div class="wrap">
         <h2 class="hm-h">${icFill("star")} Alunos a mostrar a app</h2>
         <div class="vsara rv">
-          ${[["sara", "Sara", "o plano até ao exame, os temas e os prováveis"], ["edu", "Edu", "os testes da escola, o Exame Previsto e os exames resolvidos"]].map(([k, nome, d]) => `<button class="vsara-card" type="button" data-act="video-aluno" data-v="${k}" aria-label="Ver o vídeo do ${nome} com som">
+          ${[["sara", "Sara", "o plano até ao exame, os temas e os prováveis", "da"], ["edu", "Edu", "os testes da escola, o Exame Previsto e os exames resolvidos", "do"], ["mary", "Mary", "como estuda na app para os testes e o exame", "da"]].map(([k, nome, d, art]) => `<button class="vsara-card" type="button" data-act="video-aluno" data-v="${k}" aria-label="Ver o vídeo ${art} ${nome} com som">
             <span class="vsara-ph" style="background-image:url(assets/video/${k}-capa.jpg)"><video muted loop playsinline preload="none" poster="assets/video/${k}-capa.jpg" data-src="assets/video/${k}-loop.mp4" aria-hidden="true"></video><span class="vsara-play">▶</span></span>
             <b>${nome}</b><small>Mostra ${d}</small></button>`).join("")}
         </div>
@@ -4514,7 +4532,7 @@
       case "hm-ia": hmPerguntar(a.dataset.q); break;
       case "media-share": mdPartilha(); break;
       case "video-aluno": {
-        const v = a.dataset.v === "edu" ? "edu" : "sara";
+        const v = ["edu", "mary"].includes(a.dataset.v) ? a.dataset.v : "sara";
         GC.event("video-" + v + "-ver");
         openModal(`<button class="modal-x" type="button" data-act="modal-close" aria-label="Fechar">×</button><video class="vsara-full" src="assets/video/${v}.mp4" poster="assets/video/${v}-capa.jpg" controls autoplay playsinline></video>`);
         break;
