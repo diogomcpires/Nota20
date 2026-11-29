@@ -2875,6 +2875,10 @@ html { overflow-x: clip; }
 @media (max-width: 520px) { .pp-stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .vsara { gap: 3%; } .vsara-card { width: 30%; } .vsara-card b { font-size: 1rem; margin-top: 8px; } .vsara-card small { font-size: .74rem; line-height: 1.3; } .vsara-ph { border-radius: 16px; box-shadow: 0 0 0 3px #0f172a, var(--shadow); } .vsara-play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 16px; padding-left: 3px; } }
 
+/* 4 vídeos: 4 em linha no computador, 2x2 no telemóvel */
+@media (min-width: 900px) { .vsara { gap: 36px; flex-wrap: nowrap; } .vsara-card { width: 200px; } .vsara-card .vsara-ph { width: 100%; } }
+@media (max-width: 560px) { .vsara { flex-wrap: wrap; gap: 18px 4%; } .vsara-card { width: 46%; } }
+
 /* ==== TEMA ESCURO GERADO (tools/gerar-escuro.js) · não editar à mão ==== */
 [data-theme="dark"] h4 {
     color: #698eed

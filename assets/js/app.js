@@ -1367,7 +1367,7 @@
       <div class="wrap">
         <h2 class="hm-h">${icFill("star")} Alunos a mostrar a app</h2>
         <div class="vsara rv">
-          ${[["sara", "Sara", "o plano até ao exame, os temas e os prováveis", "da"], ["edu", "Edu", "os testes da escola, o Exame Previsto e os exames resolvidos", "do"], ["mary", "Mary", "como estuda na app para os testes e o exame", "da"]].map(([k, nome, d, art]) => `<button class="vsara-card" type="button" data-act="video-aluno" data-v="${k}" aria-label="Ver o vídeo ${art} ${nome} com som">
+          ${[["sara", "Sara", "o plano até ao exame, os temas e os prováveis", "da"], ["edu", "Edu", "os testes da escola, o Exame Previsto e os exames resolvidos", "do"], ["mary", "Mary", "como estuda na app para os testes e o exame", "da"], ["bia", "Bia", "os resumos, a escrita, os exames resolvidos e as simulações", "da"]].map(([k, nome, d, art]) => `<button class="vsara-card" type="button" data-act="video-aluno" data-v="${k}" aria-label="Ver o vídeo ${art} ${nome} com som">
             <span class="vsara-ph" style="background-image:url(assets/video/${k}-capa.jpg)"><video muted loop playsinline preload="none" poster="assets/video/${k}-capa.jpg" data-src="assets/video/${k}-loop.mp4" aria-hidden="true"></video><span class="vsara-play">▶</span></span>
             <b>${nome}</b><small>Mostra ${d}</small></button>`).join("")}
         </div>
@@ -4532,7 +4532,7 @@
       case "hm-ia": hmPerguntar(a.dataset.q); break;
       case "media-share": mdPartilha(); break;
       case "video-aluno": {
-        const v = ["edu", "mary"].includes(a.dataset.v) ? a.dataset.v : "sara";
+        const v = ["edu", "mary", "bia"].includes(a.dataset.v) ? a.dataset.v : "sara";
         GC.event("video-" + v + "-ver");
         openModal(`<button class="modal-x" type="button" data-act="modal-close" aria-label="Fechar">×</button><video class="vsara-full" src="assets/video/${v}.mp4" poster="assets/video/${v}-capa.jpg" controls autoplay playsinline></video>`);
         break;
