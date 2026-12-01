@@ -2909,7 +2909,7 @@
       <section><h2>3. Preço e pagamento</h2>
         <p><b>Pagamento único:</b> ${esc(C.PRECO)}, sem subscrição e sem renovação automática. ${iva}</p>
         ${C.PAYMENT_LINK_MES ? `<p><b>Plano mensal:</b> ${esc(C.PRECO_MES || "4,99 €")} por mês, com o mesmo acesso do plano Completo. A subscrição renova automaticamente todos os meses, na mesma data, até a cancelares. Podes cancelar a qualquer momento, sem custos, escrevendo para ${esc(C.CONTACTO_EMAIL)} (ou pelo link da fatura): não há novas cobranças e o acesso mantém-se até ao fim do mês já pago. O plano mensal só aceita cartão.</p>` : ""}
-        <p><b>Teste grátis:</b> quem cria conta pode experimentar o plano Completo durante 7 dias, uma vez por conta, sem cartão e sem pagamento automático no fim.</p>
+        <p><b>Teste grátis:</b> quem cria conta recebe 7 dias do plano Completo, uma vez por conta, sem cartão e sem pagamento automático no fim.</p>
         <p>Pagas por ${esc(C.METODOS_PAGAMENTO || "MB WAY ou cartão")}. O pagamento é processado pela Stripe: a Nota20 não recebe nem guarda os dados do teu cartão. Recebes a fatura por email.</p></section>
       <section><h2>4. Acesso</h2>
         <p>${CONTA.on ? "O acesso fica ativo na tua conta logo que o pagamento é confirmado. A Nota20 funciona no navegador do telemóvel ou do computador: entra com o mesmo email em qualquer dispositivo e o plano Completo e o progresso acompanham-te." : "O acesso fica ativo logo que o pagamento é confirmado. A Nota20 funciona no navegador do telemóvel ou do computador. O teu progresso fica guardado nesse dispositivo: se apagares os dados do navegador, o progresso perde-se. Para voltares a ativar o acesso, usa o código que recebes por email depois da compra."}</p></section>
