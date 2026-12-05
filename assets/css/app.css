@@ -2879,6 +2879,19 @@ html { overflow-x: clip; }
 @media (min-width: 900px) { .vsara { gap: 36px; flex-wrap: nowrap; } .vsara-card { width: 200px; } .vsara-card .vsara-ph { width: 100%; } }
 @media (max-width: 560px) { .vsara { flex-wrap: wrap; gap: 18px 4%; } .vsara-card { width: 46%; } }
 
+
+/* faixa do teste grátis («faltam X dias») e ecrã de fim do teste */
+.promo-bar.teste-bar .pb-fire { background: var(--blue); animation: none; }
+body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-events: auto; transform: none; }
+.promo-bar.teste-bar.urg { background: #c2410c; }
+.promo-bar.teste-bar.urg .pb-fire { background: #ff9f1c; animation: pulseHot 1.8s infinite; }
+.promo-bar.teste-bar.urg .pb-fire svg { color: #fff; }
+.fimteste ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-weight: 600; }
+.fimteste li { display: flex; gap: 8px; align-items: flex-start; }
+.fimteste li svg { width: 18px; height: 18px; flex: none; color: var(--coral); margin-top: 2px; }
+.fimteste .row { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .promo-bar.teste-bar.urg .pb-fire { animation: none; } }
+
 /* ==== TEMA ESCURO GERADO (tools/gerar-escuro.js) · não editar à mão ==== */
 [data-theme="dark"] h4 {
     color: #698eed

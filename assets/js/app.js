@@ -206,7 +206,7 @@
         if (!user) { if (retirarAcessoConta()) route(); return; }
         const antes = unlocked();
         if (await depoisDeEntrar()) { if (voltouGoogle === true) ssSet("n20:google-ok", "1"); location.reload(); return; }
-        if (unlocked() !== antes) route(); else { chipConta(); refreshReviews(); }
+        if (unlocked() !== antes) route(); else { chipConta(); refreshReviews(); renderPromo(); }
       } catch (e) { /* sem rede: continua com o que está no navegador */ }
     }
     async function pedirCodigo(email) {
@@ -880,6 +880,18 @@
     if (!convAte || convAtivo() || store.get("convFimVisto", "") === convAte) return;
     if (CONTA.perfil && CONTA.perfil.plano === "completo") return;
     store.set("convFimVisto", convAte);
+    const p = CONTA.perfil;
+    if (p && p.teste_usado && p.plano === "gratis") {
+      /* fim do teste grátis: ecrã com o que perde e −10% durante 48 h */
+      if (C.CODIGO_SAIDA) { store.set("saidaAte", Date.now() + 48 * 3600e3); store.set("saidaUsada", true); }
+      GC.event("fim-teste-ecra");
+      openModal(`<div class="fimteste"><div class="pw-head">${lince()}<div><h3>Acabaram os teus 7 dias do Completo</h3><p class="muted" style="margin:6px 0 0;font-weight:600">O teu progresso fica guardado. Mas deixaste de ter:</p></div></div>
+        <ul><li>${ic("lock")}<span>Os exames nacionais resolvidos e o Exame Previsto 2027</span></li><li>${ic("lock")}<span>A correção das tuas respostas com IA</span></li><li>${ic("lock")}<span>Todos os resumos e exercícios do 10.º ao 12.º</span></li></ul>
+        ${saidaHTML()}
+        <div class="row mt"><a class="btn btn-yellow btn-shine" href="${esc(payHref())}" rel="noopener" data-buy>Manter tudo por ${esc(C.PRECO)}</a>${mesBtn()}</div>
+        <div class="row"><button class="btn btn-ghost btn-sm" type="button" data-act="modal-close">Agora não</button></div></div>`);
+      return;
+    }
     toast(`<span class="tl">${lince()}</span><div><b>Acabaram os teus 7 dias do Completo</b><span>O teu progresso continua guardado. Para manteres tudo desbloqueado até ao exame:</span><a class="btn btn-yellow btn-sm" href="#precos" style="margin-top:8px">Ver o plano Completo ${ic("arrow")}</a></div>`, 12000);
   }
 
@@ -898,6 +910,13 @@
 
   /* ---------- incentivos: faixa de lançamento e aviso de embalo ---------- */
   let promoInt = null;
+  const hojeISO = () => new Date().toISOString().slice(0, 10);
+  /* dias que faltam do teste grátis / convite (null se não houver um a decorrer ou se já pagou) */
+  function diasTeste() {
+    if (!convAtivo()) return null;
+    const p = CONTA.perfil; if (p && (p.plano === "completo" || p.plano === "mensal")) return null;
+    return Math.max(1, Math.ceil((Date.parse(convAte) - Date.now()) / 864e5));
+  }
   function tickCd() { const t = cdText(); $$("[data-cd]").forEach((el) => { el.textContent = t; }); if (!promoOn()) renderPromo(); }
   function renderPromo() {
     let bar = document.getElementById("promo-bar");
@@ -908,6 +927,21 @@
     document.body.classList.toggle("promo-home", hv === "inicio" || hv === "precos");
     document.body.classList.toggle("is-pro", unlocked());
     clearInterval(promoInt);
+    /* teste grátis / convite a decorrer: «faltam X dias» (tem prioridade sobre a faixa de lançamento) */
+    const dt = diasTeste();
+    if (dt && onde && ssGet("n20:teste-x") !== hojeISO()) {
+      if (!bar) { bar = document.createElement("div"); bar.id = "promo-bar"; bar.setAttribute("role", "region"); document.body.appendChild(bar); }
+      bar.className = "promo-bar teste-bar" + (dt <= 2 ? " urg" : "");
+      bar.setAttribute("aria-label", "Teste grátis do plano Completo");
+      document.body.classList.add("has-promo");
+      const p = CONTA.perfil, oq = p && p.teste_usado === false ? "Presente do Completo" : "Completo grátis";
+      bar.innerHTML = `<span class="pb-fire">${icFill("bolt")}</span>
+      <span class="pb-txt"><b>${oq}: ${dt === 1 ? "último dia" : `faltam ${dt} dias`}</b><span class="pb-cd">O teu progresso fica guardado.</span></span>
+      <a class="btn btn-yellow btn-sm" href="#precos">Manter até ao exame</a>
+      <button class="pb-x" type="button" data-act="teste-x" aria-label="Fechar">${ic("x")}</button>`;
+      return;
+    }
+    if (bar && bar.classList.contains("teste-bar")) { bar.remove(); bar = null; }
     if (promoOn()) promoInt = setInterval(tickCd, 1000);
     if (!show) { if (bar) bar.remove(); document.body.classList.remove("has-promo"); return; }
     if (!bar) { bar = document.createElement("div"); bar.id = "promo-bar"; bar.className = "promo-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Preço de lançamento"); document.body.appendChild(bar); }
@@ -4429,6 +4463,7 @@
         checkComp(q, entry.item, key); break;
       case "paywall": { const tt = document.getElementById("toast"); if (tt) tt.remove(); openPaywall(a.dataset.r || "topico"); break; }
       case "promo-x": ssSet("n20:promo-x", "1"); renderPromo(); break;
+      case "teste-x": ssSet("n20:teste-x", hojeISO()); renderPromo(); break;
       case "err-filter": st.errosFiltro = a.dataset.v; renderErros(); enhance(app); break;
       case "fab": {
         const f = document.getElementById("ia-fab"), pop = f.querySelector(".fab-pop"), abrir = pop.hidden;
