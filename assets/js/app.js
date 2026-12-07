@@ -467,7 +467,7 @@
     q.delete("pago");
     history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
     GC.event("pagamento-regresso");
-    if (unlocked()) { toast(`<span class="tl">${lince()}</span><div><b>Plano Completo ativo!</b><span>Obrigado pela confiança. Bom estudo!</span></div>`); return; }
+    if (unlocked()) { sucesso("Plano Completo ativo"); toast(`<span class="tl">${lince()}</span><div><b>Plano Completo ativo!</b><span>Obrigado pela confiança. Bom estudo!</span></div>`); return; }
     if (!CONTA.on || !CONTA.user) { openLogin("comprei"); return; }
     openModal(`<h3>Pagamento recebido</h3><p class="muted" style="font-weight:600" id="pago-msg">A ativar o plano Completo na tua conta…</p>`);
     const ok = await CONTA.verificarPagamento();
@@ -682,6 +682,7 @@
     }
   }
   function confetti(x, y, n = 16) {
+    if (n >= 22) haptic("festa");
     if (REDUCED) return;
     const colors = ["#2d6bff", "#ffc72c", "#ff6b5b", "#8a5cff", "#14b877", "#ff5fa2"];
     for (let i = 0; i < n; i++) {
@@ -695,6 +696,29 @@
       c.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
       document.body.appendChild(c); setTimeout(() => c.remove(), 1200);
     }
+  }
+  /* vibração curta nos momentos-chave (Android vibra; no iPhone usa o «clique» do interruptor nativo, iOS 18+) */
+  let hapSw = null;
+  function haptic(tipo) {
+    try {
+      if (navigator.vibrate) { navigator.vibrate(tipo === "erro" ? [28, 60, 28] : tipo === "festa" ? [14, 40, 14, 40, 36] : 12); return; }
+      if (tipo === "erro" || !/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+      if (!hapSw) {
+        hapSw = document.createElement("label"); hapSw.setAttribute("aria-hidden", "true");
+        hapSw.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+        hapSw.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(hapSw);
+      }
+      hapSw.click();
+    } catch (e) { /* sem vibração */ }
+  }
+  /* animação de sucesso (círculo + visto a desenhar-se) para momentos grandes */
+  function sucesso(txt) {
+    haptic("festa");
+    if (REDUCED) return;
+    document.querySelectorAll(".suc-anim").forEach((e) => e.remove());
+    const el = document.createElement("div"); el.className = "suc-anim"; el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<svg viewBox="0 0 120 120"><circle class="suc-c" cx="60" cy="60" r="52"/><path class="suc-v" d="M36 62 L53 78 L86 44"/></svg>${txt ? `<b>${esc(txt)}</b>` : ""}`;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
   }
   const centerOf = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
@@ -1083,6 +1107,7 @@
   function celebrate(el, ok, key, anchor) {
     el.classList.remove("good", "bad"); void el.offsetWidth;
     el.classList.add(ok ? "good" : "bad");
+    haptic(ok ? "ok" : "erro");
     if (ok) { const [x, y] = centerOf(anchor || el); confetti(x, y); addXP(10, "ok:" + key, x, y - 20); }
     okRow = ok ? okRow + 1 : 0;
     if (okRow >= 3 && !unlocked() && !embaloShown) {
@@ -4555,7 +4580,7 @@
         GC.event("teste-clique");
         if (!CONTA.user) { ssSet("n20:querTeste", "1"); openLogin("teste"); break; }
         a.disabled = true;
-        CONTA.ativarTeste().then(() => { closeModal(); mostrarConvMsg(); route(); topoSet(); }).catch(() => { a.disabled = false; });
+        CONTA.ativarTeste().then(() => { closeModal(); sucesso("7 dias do Completo ativos"); mostrarConvMsg(); route(); topoSet(); }).catch(() => { a.disabled = false; });
         break;
       }
       case "foco-go": FOCO.alternar(); break;

@@ -2892,6 +2892,17 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
 .fimteste .row { flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .promo-bar.teste-bar.urg .pb-fire { animation: none; } }
 
+
+/* animação de sucesso (ativar teste, compra) */
+.suc-anim { position: fixed; left: 50%; top: 42%; z-index: 9999; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 10px; pointer-events: none; animation: sucOut .3s ease-in 1.35s forwards; }
+.suc-anim svg { width: 132px; height: 132px; filter: drop-shadow(0 10px 24px rgba(20, 184, 119, .35)); }
+.suc-anim .suc-c { fill: #14b877; transform-origin: 60px 60px; animation: sucPop .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+.suc-anim .suc-v { fill: none; stroke: #fff; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 80; stroke-dashoffset: 80; animation: sucDraw .35s ease-out .3s forwards; }
+.suc-anim b { white-space: nowrap; background: #fff; color: #0f2a6b; padding: 8px 16px; border-radius: 999px; font-weight: 800; box-shadow: 0 6px 18px rgba(15, 42, 107, .18); animation: sucPop .4s cubic-bezier(.34, 1.56, .64, 1) .35s both; }
+@keyframes sucPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes sucDraw { to { stroke-dashoffset: 0; } }
+@keyframes sucOut { to { opacity: 0; transform: translate(-50%, -50%) scale(.92); } }
+
 /* ==== TEMA ESCURO GERADO (tools/gerar-escuro.js) · não editar à mão ==== */
 [data-theme="dark"] h4 {
     color: #698eed
