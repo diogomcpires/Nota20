@@ -2960,8 +2960,10 @@
       <div class="page-head"><span class="eyebrow">${ic("shield", 'width="18" height="18"')} Informação legal</span><h1>Termos, privacidade e reclamações</h1>
         <p>Última atualização: ${esc(C.TERMOS_DATA || "")}.</p></div>
       ${!vendedorOk && C.MODO_DEMO ? `<div class="legal-warn">Antes de vender, preenche <b>VENDEDOR</b> e <b>CONTACTO_EMAIL</b> em <code>config.js</code>. Estes dados são obrigatórios.</div>` : ""}
-      <section id="vendedor"><h2>1. Quem vende</h2>
-        <ul><li>Nome: ${falta(V.NOME)}</li><li>NIF: ${falta(V.NIF)}</li><li>Morada: ${falta(V.MORADA)}</li><li>Email: ${falta(C.CONTACTO_EMAIL)}</li>${V.TELEFONE ? `<li>Telefone: ${esc(V.TELEFONE)}</li>` : ""}</ul></section>
+      <section id="vendedor"><h2>1. Quem somos</h2>
+        <p>Somos a Nota20 (nota20app.pt), uma app de estudo de Português feita em Portugal por um aluno do Instituto Superior Técnico que teve 19,5 no Exame Nacional de Português. A Nota20 ajuda os alunos do 10.º ao 12.º ano a estudar a matéria, a praticar com exercícios e exames resolvidos e a acompanhar o seu progresso até ao exame.</p>
+        <p>Para qualquer questão, escreve para ${falta(C.CONTACTO_EMAIL)}${V.TELEFONE ? ` ou liga para ${esc(V.TELEFONE)}` : ""}.</p>
+        ${V.NOME ? `<p class="muted" style="font-size:.92em">Responsável: ${esc(V.NOME)}${V.NIF ? ` · NIF ${esc(V.NIF)}` : ""}${V.MORADA ? ` · ${esc(V.MORADA)}` : ""}</p>` : ""}</section>
       <section><h2>2. O que compras</h2>
         <p>O plano Completo da Nota20: acesso a todos os tópicos, exercícios, exames resolvidos, simulados, previsão de tópicos e ao explicador, para preparar o Exame Nacional de Português (prova ${esc(C.PROVA)}). O acesso dura ${esc(C.ACESSO_ATE)}.</p>
         <p>A Nota20 é um material de estudo. Não tem ligação ao EduQA (antigo IAVE), ao Ministério da Educação nem a nenhuma escola, e não garante nenhuma nota no exame.</p></section>
