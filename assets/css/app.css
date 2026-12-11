@@ -45,7 +45,7 @@
   --shadow: 0 2px 0 rgba(20, 26, 60, 0.04), 0 14px 34px rgba(45, 107, 255, 0.10);
   --shadow-lg: 0 24px 60px rgba(45, 107, 255, 0.18);
   --maxw: 1180px;
-  color-scheme: light;
+  color-scheme: only light;
 }
 /* layout: herói em duas colunas (texto + mascote), depois secções em grelha de cartões coloridos */
 
