@@ -2903,6 +2903,20 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
 @keyframes sucDraw { to { stroke-dashoffset: 0; } }
 @keyframes sucOut { to { opacity: 0; transform: translate(-50%, -50%) scale(.92); } }
 
+
+/* telemóvel: logótipo à esquerda e botões encostados à direita; selo da página inicial numa linha */
+@media (max-width: 899px) {
+  .top .wrap > .logo { margin-right: auto; }
+  .top .wrap > *:not(.logo) { margin-left: 0; }
+}
+@media (max-width: 420px) {
+  .pill:has(> .dot) { white-space: nowrap; font-size: 0.8rem; }
+  .toast { flex-wrap: wrap; gap: 8px 10px; top: 78px; padding: 10px 12px; }
+  .toast .tl, .toast .tl .lince { width: 40px; height: 40px; }
+  .toast > div { flex: 1 1 calc(100% - 52px); min-width: 0; }
+  .toast > .btn { flex: 1 1 100%; justify-content: center; }
+}
+
 /* ==== TEMA ESCURO GERADO (tools/gerar-escuro.js) · não editar à mão ==== */
 [data-theme="dark"] h4 {
     color: #698eed

@@ -2881,9 +2881,11 @@
         <h3>Os temas mais prováveis para o exame de 2027</h3>
         <p>Analisámos as 10 provas de 2020 a 2026. Recebe o guia no teu email.</p>${leadHTML("popup")}`;
       document.body.appendChild(el);
-      const fechar = () => { store.set("leadPopAte", Date.now() + 7 * 864e5); el.classList.add("out"); setTimeout(() => el.remove(), 250); removeEventListener("keydown", esc); GC.event("guia-popup-fechado"); };
+      let cam = null;
+      const fechar = (viaVoltar) => { if (!el.isConnected || el.classList.contains("out")) return; store.set("leadPopAte", Date.now() + 7 * 864e5); el.classList.add("out"); setTimeout(() => el.remove(), 250); removeEventListener("keydown", esc); if (cam && viaVoltar !== true) camadaFechada(cam); GC.event("guia-popup-fechado"); };
+      cam = abrirCamada(() => fechar(true));
       const esc = (e) => { if (e.key === "Escape") fechar(); };
-      $(".lp-x", el).addEventListener("click", fechar); addEventListener("keydown", esc);
+      $(".lp-x", el).addEventListener("click", () => fechar()); addEventListener("keydown", esc);
       GC.event("guia-popup-visto");
     };
     const contar = () => { if (++vistas >= 2) tentar(); };
@@ -3538,11 +3540,31 @@
   }
 
   /* ---------- modal ---------- */
+  /* janelas por cima da página (modais, popup do guia): o botão «voltar» do telemóvel fecha-as */
+  const camadas = [];
+  function abrirCamada(fechar) {
+    const c = { fechar, href: location.href };
+    camadas.push(c);
+    try { history.pushState(Object.assign({}, history.state || {}, { n20c: camadas.length }), "", location.href); } catch (e) { /* segue */ }
+    return c;
+  }
+  function camadaFechada(c) {
+    const i = camadas.indexOf(c); if (i < 0) return;
+    camadas.splice(i, 1);
+    setTimeout(() => { if (location.href === c.href && history.state && history.state.n20c) history.back(); }, 0);
+  }
+  addEventListener("popstate", () => {
+    const c = camadas.pop(); if (!c) return;
+    try { c.fechar(true); } catch (e) { /* segue */ }
+  });
+  let modalCamada = null;
   function openModal(html) {
     modalRoot.innerHTML = `<div class="modal-bg" data-act="modal-close-bg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+    if (!modalCamada) modalCamada = abrirCamada(() => { modalCamada = null; closeModal(true, true); });
     const f = $("input, button", modalRoot); if (f) f.focus();
   }
-  function closeModal(rapido) {
+  function closeModal(rapido, viaVoltar) {
+    if (modalCamada && !viaVoltar) { const c = modalCamada; modalCamada = null; camadaFechada(c); }
     const bg = $(".modal-bg", modalRoot);
     if (!bg || rapido === true || REDUCED) { modalRoot.innerHTML = ""; return; }
     if (bg.classList.contains("closing")) return;
