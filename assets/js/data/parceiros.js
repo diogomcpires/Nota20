@@ -24,7 +24,7 @@ window.N20_PARCEIROS = [
   { nome: "Gonçalo Araújo", tiktok: "@gongas_0052", instagram: "@gon.m.a_", codigo: "GONGAS20", foto: "assets/parceiros/goncalo-araujo.jpg" },
   { nome: "Simão Alves", tiktok: "@_simaoalves_", instagram: "@__simaoalves__", codigo: "SIMAO20", foto: "assets/parceiros/simao-alves.jpg" },
   { nome: "Alice Fonseca", tiktok: "@alice.fonseca_18", instagram: "@alice.ffonseca2011", codigo: "ALICE20", foto: "assets/parceiros/alice-fonseca.jpg" },
-  { nome: "Nonô", codigo: "NONO20" },
+  { nome: "Nonô", tiktok: "@nonoobaraoo", instagram: "@nonoobarao", codigo: "NONO20" },
   /* ---- códigos escondidos ---- */
   { nome: "Nota20", codigo: "CONVITE3", oculto: true, tipo: "promo" }
 ];
