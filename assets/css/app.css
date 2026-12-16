@@ -2917,6 +2917,61 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
   .toast > .btn { flex: 1 1 100%; justify-content: center; }
 }
 
+
+/* o meu manual (Estudar) */
+.manual { margin-top: 14px; padding: 16px; border-radius: var(--r); background: var(--surface); border: 2px solid var(--blue-50); box-shadow: var(--shadow); }
+.man-h { display: flex; gap: 12px; align-items: center; }
+.man-h .tile { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: #fff; flex: none; }
+.man-h .tile svg { width: 22px; height: 22px; }
+.man-h > div { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.man-h b { font-family: var(--f-display); font-weight: 700; font-size: 1.08rem; }
+.man-h > div > span { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.man-troca { flex: none; border: 1.5px solid var(--line); background: var(--surface); color: var(--blue-d); font: 700 0.85rem var(--f-body); padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.man-anos { display: flex; gap: 6px; margin: 14px 0 10px; flex-wrap: wrap; }
+.man-anos button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: 700 0.9rem var(--f-body); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.man-anos button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.man-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.man-op { text-align: left; display: grid; gap: 2px; padding: 11px 13px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--blue-50); cursor: pointer; color: var(--ink); font-family: var(--f-body); }
+.man-op:hover { border-color: var(--blue); }
+.man-op b { font-family: var(--f-display); font-size: 1rem; }
+.man-op span { color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+.man-uns { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.man-u { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--bg); border: 1.5px solid transparent; }
+.man-u.aqui { background: var(--blue-50); border-color: var(--blue); }
+.man-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--surface); color: var(--blue-d); font: 800 0.9rem var(--f-display); border: 1.5px solid var(--line); }
+.man-u.aqui .man-n { background: var(--blue); color: #fff; border-color: var(--blue); }
+.man-u.ok .man-n { background: var(--mint); color: #fff; border-color: var(--mint); }
+.man-n svg { width: 16px; height: 16px; }
+.man-c { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.man-t { font-weight: 800; font-size: 0.93rem; }
+.man-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.man-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); color: var(--blue-d); font-weight: 700; font-size: 0.82rem; text-decoration: none; }
+.man-chip.feito { background: var(--mint-50); border-color: var(--mint); color: var(--mint-d); }
+.man-chip svg { width: 12px; height: 12px; }
+.man-aqui { flex: none; font: 800 0.75rem var(--f-body); color: #fff; background: var(--violet); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+.man-marca { flex: none; border: 0; background: none; color: var(--muted); font: 700 0.8rem var(--f-body); cursor: pointer; padding: 6px 4px; white-space: nowrap; }
+.man-marca:hover { color: var(--blue-d); }
+.man-nota { margin: 10px 2px 0; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+@media (max-width: 600px) { .man-lista { grid-template-columns: 1fr 1fr; } .man-u { align-items: flex-start; } .man-aqui, .man-marca { margin-top: 4px; } .man-u:not(.aqui) .man-chips { display: none; } .man-u:not(.aqui) { padding: 8px 12px; } .man-u:not(.aqui) .man-n { width: 26px; height: 26px; font-size: 0.82rem; } }
+
+
+/* «Hoje» na página inicial */
+.hoje { margin-top: 16px; padding: 16px; border-radius: var(--r); background: linear-gradient(135deg, #1d3a9e, var(--blue) 70%); color: #fff; box-shadow: var(--shadow); }
+.hj-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hj-top b { font: 800 1.35rem var(--f-display); }
+.hj-top span { opacity: .85; font-weight: 700; font-size: .9rem; }
+.hj-task { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 16px; background: #fff; color: var(--ink); text-decoration: none; }
+.hj-min { width: 54px; height: 54px; flex: none; border-radius: 14px; background: var(--violet-50); color: var(--violet-d); display: grid; place-items: center; font: 800 1.3rem/1 var(--f-display); padding-top: 4px; }
+.hj-min small { display: block; font: 700 .7rem var(--f-body); margin-top: -10px; }
+.hj-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hj-txt b { font: 700 1.05rem var(--f-display); }
+.hj-txt small { color: var(--muted); font-weight: 600; font-size: .86rem; }
+.hj-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-weight: 700; font-size: .88rem; }
+.hj-meta span { display: inline-flex; align-items: center; gap: 6px; opacity: .95; }
+.hj-meta svg { width: 16px; height: 16px; }
+.hj-meta .ok { color: #c9ffe6; }
+@media (max-width: 480px) { .hj-task .btn { display: none; } }
+
 /* ==== TEMA ESCURO GERADO (tools/gerar-escuro.js) · não editar à mão ==== */
 [data-theme="dark"] h4 {
     color: #698eed

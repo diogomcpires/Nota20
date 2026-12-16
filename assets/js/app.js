@@ -655,8 +655,16 @@
     const set = new Set(st.days);
     let n = 0;
     const d = new Date();
-    if (!set.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
-    while (set.has(d.toISOString().slice(0, 10))) { n += 1; d.setDate(d.getDate() - 1); }
+    const k = (x) => x.toISOString().slice(0, 10);
+    if (!set.has(k(d))) d.setDate(d.getDate() - 1);
+    /* «congelamento»: um dia falhado por cada 7 seguidos não quebra a sequência */
+    let gelo = -99;
+    for (let i = 0; i < 400; i++) {
+      if (set.has(k(d))) { n += 1; d.setDate(d.getDate() - 1); continue; }
+      const antes = new Date(d); antes.setDate(antes.getDate() - 1);
+      if (n > 0 && n - gelo >= 7 && set.has(k(antes))) { gelo = n; d.setDate(d.getDate() - 1); continue; }
+      break;
+    }
     return n;
   }
   const level = () => Math.floor(st.xp / 100) + 1;
@@ -1381,17 +1389,18 @@
               <h1>Olá! Por onde queres <span class="grad-text">começar</span>?</h1>
               <p class="lead">Resumos, ${nExercicios} exercícios com resolução, ${REAL.length} exames nacionais resolvidos e o Lince, o explicador com IA. Tudo organizado para os testes e para o exame.</p>
               <div class="row"><a class="btn btn-primary btn-shine" href="#diagnostico">${ic("target")} Diagnóstico de 2 minutos</a><a class="btn btn-ghost" href="#plano">${ic("calendar")} Criar o meu plano</a></div>
-              <p class="hero-gratis">Grátis e sem conta.</p>${testeDisp() ? `<button class="hero-teste" type="button" data-act="teste">${icFill("bolt")}<span><b>Experimenta tudo 7 dias grátis</b> · sem cartão</span>${ic("arrow")}</button>` : ""}${madeBy("hm-made")}</div>
+              <p class="hero-gratis">Grátis e sem conta. Para teres tudo até ao exame: ${C.PRECO}, pagamento único${C.GARANTIA_DIAS ? `, com garantia de ${C.GARANTIA_DIAS} dias` : ""}.</p>${testeDisp() ? `<button class="hero-teste" type="button" data-act="teste">${icFill("bolt")}<span><b>Experimenta tudo 7 dias grátis</b> · sem cartão</span>${ic("arrow")}</button>` : ""}${madeBy("hm-made")}</div>
             <div class="hm-lince">${lince()}</div>
           </div>`
         : `<div class="hm-hi back rv">
-            <div><h1>Olá de novo! 👋</h1><p class="lead">${fd ? `Faltam <b>${fd} dias</b> para o exame. ` : ""}Em que vamos trabalhar hoje?</p></div>
+            <div><h1>Olá de novo! 👋</h1><p class="lead">Em que vamos trabalhar hoje?</p></div>
             <div class="hm-stats">
               <div><span class="ic bg-violet">${icFill("star")}</span><b>Nível ${lv}</b><small>faltam ${prox} XP</small></div>
               <div><span class="ic bg-yellow" style="color:#3a2a00">${icFill("bolt")}</span><b>${st.xp} XP</b><small>no total</small></div>
               <div><span class="ic bg-coral">${icFill("flame")}</span><b>${sk} ${sk === 1 ? "dia" : "dias"}</b><small>seguidos</small></div>
             </div>
           </div>
+          ${hojeHTML(fd)}
           ${ult && ult.h ? `<a class="hm-cont rv" href="${esc(ult.h)}"><span class="ic bg-blue">${ic("arrow")}</span><span><small>Continua onde paraste</small><b>${esc(ult.tit || "O teu último tema")}</b></span><span class="btn btn-primary btn-sm">Continuar</span></a>` : ""}`}
       </div>
     </section>
@@ -1729,6 +1738,7 @@
       ${estTabs("estudar")}
       <div class="page-head ph-compact"><h1>Estudar</h1><p>${TOPICS.length} tópicos da prova ${C.PROVA} · ${st.studied.size} estudados</p></div>
       ${streakWarnHTML()}
+      ${manualHTML()}
       ${continuaHTML()}
       ${fracoHTML()}
       <div class="filters" role="group" aria-label="Filtrar por grupo">
@@ -1756,6 +1766,66 @@
       <div data-meters class="mt">${meterHTML()}</div>
       ${conviteHTML()}
     </div>`;
+  }
+  /* ---------- o meu manual: a matéria pela ordem das unidades do manual da escola ---------- */
+  function manualHTML() {
+    const MAN = (window.N20 && N20.manuais) || [], UN = (window.N20 && N20.unidades) || {};
+    if (!MAN.length) return "";
+    const m = store.get("manual", null);
+    const man = m && MAN.find((x) => x.id === m.id);
+    if (!man || !UN[m.ano]) {
+      const ano = st.manAno || "12.º";
+      return `<section class="manual rv" aria-label="O meu manual">
+        <div class="man-h"><span class="tile bg-blue">${ic("book")}</span><div><b>Estudas com que manual?</b><span>Escolhe o teu ano e o manual da escola: mostramos a matéria da Nota20 pela ordem das unidades do teu livro.</span></div></div>
+        <div class="man-anos" role="group" aria-label="Ano">${["10.º", "11.º", "12.º"].map((a) => `<button type="button" data-act="man-ano" data-v="${a}" aria-pressed="${ano === a}">${a} ano</button>`).join("")}</div>
+        <div class="man-lista">${MAN.filter((x) => x.anos.includes(ano)).map((x) => `<button type="button" class="man-op" data-act="man-esc" data-v="${x.id}"><b>${esc(x.nome)}${x.id === "outro" ? "" : " " + ano.replace(".º", "")}</b><span>${x.editora ? esc(x.editora) : "seguimos a ordem do programa"}</span></button>`).join("")}</div>
+      </section>`;
+    }
+    const uns = UN[m.ano], aqui = Math.min(m.u || 0, uns.length - 1);
+    const porId = (id) => TOPICS.find((t) => t.id === id);
+    const nomeM = man.id === "outro" ? `O meu manual · ${m.ano} ano` : `${man.nome} ${m.ano.replace(".º", "")}`;
+    return `<section class="manual rv" aria-label="O meu manual">
+      <div class="man-h"><span class="tile bg-blue">${ic("book")}</span><div><b>${esc(nomeM)}</b><span>${man.editora ? esc(man.editora) + " · " : ""}a matéria pela ordem das unidades. Marca onde vais na escola.</span></div><button type="button" class="man-troca" data-act="man-trocar">Trocar</button></div>
+      <ol class="man-uns">${uns.map((u, i) => {
+        const ts = u.ids.map(porId).filter(Boolean);
+        const feitos = ts.filter((t) => st.studied.has(t.id)).length;
+        const ok = ts.length && feitos === ts.length;
+        return `<li class="man-u${i === aqui ? " aqui" : ""}${ok ? " ok" : ""}">
+          <span class="man-n">${ok ? ic("check") : i + 1}</span>
+          <div class="man-c"><span class="man-t">Unidade ${i + 1} · ${esc(u.t)}</span>
+            <span class="man-chips">${ts.map((t) => `<a href="#t-${t.id}" class="man-chip${st.studied.has(t.id) ? " feito" : ""}">${canOpen(t) ? "" : ic("lock")}${esc(t.titulo)}</a>`).join("")}</span></div>
+          ${i === aqui ? `<span class="man-aqui">Estás aqui</span>` : `<button type="button" class="man-marca" data-act="man-aqui" data-v="${i}">Estou aqui</button>`}
+        </li>`;
+      }).join("")}</ol>
+      <p class="man-nota">A ordem pode variar um pouco de escola para escola. Os resumos e exercícios são da Nota20, feitos para o programa de Português.</p>
+    </section>`;
+  }
+  /* ---------- «Hoje»: uma só tarefa de ~10 min, escolhida pela app ---------- */
+  function hojeTarefa() {
+    const UN = (window.N20 && N20.unidades) || {}, m = store.get("manual", null);
+    const porId = (id) => TOPICS.find((t) => t.id === id);
+    if (m && UN[m.ano]) {
+      const u = UN[m.ano][Math.min(m.u || 0, UN[m.ano].length - 1)];
+      const t = u && u.ids.map(porId).find((x) => x && !st.studied.has(x.id) && canOpen(x));
+      if (t) return { tit: t.titulo, sub: `A unidade onde vais no manual · resumo e exercícios`, h: "#t-" + t.id, min: 10 };
+    }
+    const nr = srsDue().length;
+    if (nr >= 3) return { tit: `Revisão de ${nr} perguntas`, sub: "As que estão quase a esquecer-te", h: "#revisao", min: Math.min(10, Math.max(3, Math.round(nr / 2))) };
+    const ord = (t) => { const i = prevIdx(t.id); return i < 0 ? 999 : i; };
+    const prox = TOPICS.filter(canOpen).slice().sort((a, b) => ord(a) - ord(b)).find((t) => !st.studied.has(t.id));
+    if (prox) return { tit: prox.titulo, sub: "O próximo tema mais provável no exame", h: "#t-" + prox.id, min: 10 };
+    return { tit: "Desafio do dia", sub: "5 perguntas, iguais para todos", h: "#desafio", min: 5 };
+  }
+  function hojeHTML(fd) {
+    const t = hojeTarefa(), sk = streak(), feito = st.days.includes(today()), np = notaPrevista();
+    return `<section class="hoje rv" aria-label="O teu estudo de hoje">
+      <div class="hj-top"><b>Hoje</b><span>${fd ? `faltam ${fd} dias para o exame` : "o teu estudo de hoje"}</span></div>
+      <a class="hj-task" href="${t.h}"><span class="hj-min">${t.min}<small>min</small></span><span class="hj-txt"><b>${esc(t.tit)}</b><small>${esc(t.sub)}</small></span><span class="btn btn-primary btn-sm">${feito ? "Continuar" : "Começar"}</span></a>
+      <div class="hj-meta">
+        <span class="${feito ? "ok" : ""}">${icFill("flame")} ${feito ? `${sk} ${sk === 1 ? "dia" : "dias"} · hoje feito ✓` : sk ? `${sk} ${sk === 1 ? "dia" : "dias"} · 1 exercício chega para manter` : "1 exercício por dia começa a tua sequência"}</span>
+        <span>${ic("target")} ${np.ok ? `nota prevista <b>${String(np.valores).replace(".", ",")}</b>` : `nota prevista daqui a ${np.falta} respostas`}</span>
+      </div>
+    </section>`;
   }
   function streakWarnHTML() {
     return streak() > 0 && !st.days.includes(today()) ? `<a class="streak-warn rv" href="#treino">${icFill("flame")}<span>Ainda não estudaste hoje. A tua sequência de ${streak()} ${streak() === 1 ? "dia" : "dias"} acaba à meia-noite. <b>Faz um treino de 5 minutos</b></span>${ic("arrow")}</a>` : "";
@@ -4568,6 +4638,10 @@
         const y = window.scrollY; renderTestes(); enhance(app); window.scrollTo(0, y); break;
       }
       case "teste-limpar": store.set("teste", null); renderTestes(); enhance(app); break;
+      case "man-ano": { const y = window.scrollY; st.manAno = a.dataset.v; renderStudy(); enhance(app); window.scrollTo(0, y); break; }
+      case "man-esc": { const y = window.scrollY; store.set("manual", { id: a.dataset.v, ano: st.manAno || "12.º", u: 0 }); GC.event("manual-escolhido", { manual: a.dataset.v, ano: st.manAno || "12.º" }); renderStudy(); enhance(app); window.scrollTo(0, y); break; }
+      case "man-aqui": { const y = window.scrollY; const m = store.get("manual", null); if (m) { m.u = +a.dataset.v || 0; store.set("manual", m); } renderStudy(); enhance(app); window.scrollTo(0, y); break; }
+      case "man-trocar": { const y = window.scrollY; const m = store.get("manual", null); st.manAno = (m && m.ano) || st.manAno; store.set("manual", null); renderStudy(); enhance(app); window.scrollTo(0, y); break; }
       case "ano": { const y = window.scrollY; st.ano = a.dataset.v; renderStudy(); enhance(app); window.scrollTo(0, y); break; }
       case "tr-sel": st.treinoSel[a.dataset.k] = a.dataset.k === "n" ? +a.dataset.v : a.dataset.v; renderTreino(); enhance(app); break;
       case "tr-start": startTreino(); break;
