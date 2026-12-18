@@ -41,6 +41,14 @@ window.N20_CONFIG = {
   /* plano mensal (subscrição na Stripe). Vazio = não aparece. */
   PAYMENT_LINK_MES: "https://buy.stripe.com/aFa4gy6VI3FW7nngag4c805",
   PRECO_MES: "4,99 €",
+  /* Mensalidades por partes. Cada parte só aparece quando tiver o link de pagamento do Stripe.
+     O preço tem de ser igual ao do Stripe e diferente entre partes (é por ele que se sabe o que foi comprado). */
+  MODULOS: [
+    { id: "literatura", nome: "Literatura", desc: "Os 20 temas de Educação Literária (Grupo I), com resumos e exercícios", preco: "3,99 €", link: "" },
+    { id: "gramatica", nome: "Gramática", desc: "Os 9 temas de gramática (Grupo II), com exercícios", preco: "2,99 €", link: "" },
+    { id: "escrita", nome: "Escrita", desc: "Texto de opinião e apreciação crítica (Grupo III), com correções da IA", preco: "3,49 €", link: "" },
+    { id: "exames", nome: "Exames", desc: "Os exames resolvidos, os simulados, a análise das últimas 10 provas e o Exame Previsto 2027", preco: "4,49 €", link: "" }
+  ],
   /* oferta de saída: código promocional de 10% criado na Stripe. Vazio = desligada. */
   CODIGO_SAIDA: "VOLTA10",
 

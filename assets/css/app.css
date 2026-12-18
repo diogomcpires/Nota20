@@ -2972,6 +2972,27 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
 .hj-meta .ok { color: #c9ffe6; }
 @media (max-width: 480px) { .hj-task .btn { display: none; } }
 
+
+
+/* mensalidades por partes */
+.partes { max-width: 1180px; margin: 26px auto 0; padding: 18px; border-radius: var(--r); background: var(--surface); border: 2px dashed var(--line); }
+.pt-h { display: grid; gap: 2px; margin-bottom: 12px; }
+.pt-h b { font: 700 1.15rem var(--f-display); }
+.pt-h span { color: var(--muted); font-weight: 600; font-size: .92rem; }
+.pt-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pt-card { display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 16px; background: var(--bg); border: 1.5px solid var(--line); }
+.pt-card.ativo { border-color: var(--mint); background: var(--mint-50); }
+.pt-card b { font: 700 1.05rem var(--f-display); }
+.pt-pr { font: 800 1.35rem var(--f-display); }
+.pt-pr em { font: 700 .85rem var(--f-body); color: var(--muted); font-style: normal; }
+.pt-card small { color: var(--muted); font-weight: 600; font-size: .84rem; min-height: 2.6em; }
+.pt-card .btn { justify-self: start; margin-top: 4px; }
+.pt-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--mint-d); font-weight: 800; font-size: .88rem; }
+.pt-ok svg { width: 16px; height: 16px; }
+.pt-nota { margin: 12px 2px 0; color: var(--muted); font-size: .84rem; font-weight: 600; }
+.pw-partes { text-align: center; font-weight: 600; font-size: .9rem; color: var(--muted); margin: 10px 0 0; }
+.pw-partes a { color: var(--blue-d); font-weight: 800; }
+
 /* ==== TEMA ESCURO GERADO (tools/gerar-escuro.js) · não editar à mão ==== */
 [data-theme="dark"] h4 {
     color: #698eed
