@@ -101,7 +101,15 @@
   const CONV = Math.max(1, +C.CONVITES_PARA_TOPICO || 3);
   const extraId = () => store.get("extra", null);
   const isExtra = (id) => !!id && id === extraId() && TOPICS.some((t) => t.id === id);
-  const canOpen = (x) => !!(x && (x.free || unlocked() || (x.titulo && isExtra(x.id) && x.resumo)));
+  /* mensalidades por partes: literatura (Grupo I), gramatica (Grupo II), escrita (Grupo III), exames */
+  const MODS = (C.MODULOS || []).filter((m) => m && m.id);
+  const GRUPO_MOD = { I: "literatura", II: "gramatica", III: "escrita" };
+  let modAte = store.get("modulos", {}) || {};
+  const modAtivo = (m) => !!m && !!modAte[m] && Date.parse(modAte[m]) > Date.now();
+  const temMod = (m) => unlocked() || modAtivo(m);
+  const algumMod = () => MODS.some((m) => modAtivo(m.id));
+  const modDe = (x) => (x && x.grupo && !x.grupos ? GRUPO_MOD[x.grupo] : x && x.grupos ? "exames" : null);
+  const canOpen = (x) => !!(x && (x.free || unlocked() || modAtivo(modDe(x)) || (x.titulo && isExtra(x.id) && x.resumo)));
 
   /* ---------- contas (Supabase): código por email, progresso na nuvem, plano pago ---------- */
   const CONTA = (() => {
@@ -142,6 +150,12 @@
       store.set("convAte", convAte);
       if ((perfil.plano === "completo" || conv || mensal) && !st.unlocked) { st.unlocked = true; store.set("unlocked", true); store.set("unlockedConta", true); }
       if (perfil.plano !== "completo" && !conv && !mensal) retirarAcessoConta(); /* reembolso, plano grátis ou fim do convite */
+      if (MODS.length) {
+        const { data: ms } = await sb.from("modulos_acesso").select("modulo,ate").eq("user_id", user.id);
+        modAte = {};
+        for (const r of ms || []) if (!modAte[r.modulo] || Date.parse(r.ate) > Date.parse(modAte[r.modulo])) modAte[r.modulo] = r.ate;
+        store.set("modulos", modAte);
+      }
     }
     /* teste grátis de 7 dias do Completo (uma vez por conta) */
     async function ativarTeste() {
@@ -360,13 +374,13 @@
     const h = Math.max(1, Math.ceil((saidaAte() - Date.now()) / 3600e3));
     return `<div class="saida-box">${icFill("star")}<span><b>−10% com o código ${esc(C.CODIGO_SAIDA)}</b> · aplicado automaticamente · acaba em ${h} h</span></div>`;
   }
-  function payHref(link) {
+  function payHref(link, semCodigo) {
     link = link || C.PAYMENT_LINK;
     if (!link) return "#precos";
     try {
       const u = new URL(link);
-      const pc = parceiroAtivo(); if (pc) u.searchParams.set("prefilled_promo_code", pc.codigo);
-      else if (saidaAtiva()) u.searchParams.set("prefilled_promo_code", C.CODIGO_SAIDA);
+      const pc = semCodigo ? null : parceiroAtivo(); if (pc) u.searchParams.set("prefilled_promo_code", pc.codigo);
+      else if (saidaAtiva() && !semCodigo) u.searchParams.set("prefilled_promo_code", C.CODIGO_SAIDA);
       if (CONTA.user) { u.searchParams.set("client_reference_id", CONTA.user.id + (pc ? "_" + pc.codigo : "")); if (CONTA.user.email) u.searchParams.set("prefilled_email", CONTA.user.email); }
       return u.toString();
     } catch (e) { return link; }
@@ -736,10 +750,10 @@
   /* ---------- plano grátis: limites e ecrã de desbloqueio ---------- */
   const USE_KEY = { exercicios: "ex", explicador: "chat", correcao: "fix" };
   const left = (kind) => Math.max(0, LIM[kind] - used[USE_KEY[kind]]);
-  const canUse = (kind) => unlocked() || left(kind) > 0;
+  const canUse = (kind) => unlocked() || (kind === "correcao" && modAtivo("escrita")) || algumMod() || left(kind) > 0; /* com uma parte, o servidor aplica o limite diário */
   function consume(kind) { if (unlocked()) return; used[USE_KEY[kind]] += 1; store.set("used", used); refreshMeters(); }
   const FREE_IDS = new Set(TOPICS.filter((t) => t.free).map((t) => t.id));
-  const isFreeKey = (key) => { const m = /^t-(.+)-\d+$/.exec(key || ""); return !!(m && (FREE_IDS.has(m[1]) || isExtra(m[1]))); };
+  const isFreeKey = (key) => { const m = /^t-(.+)-\d+$/.exec(key || ""); return !!(m && (FREE_IDS.has(m[1]) || isExtra(m[1]) || modAtivo(modDe(TOPICS.find((t) => t.id === m[1]))))); };
   function gateEx(key) {
     if (unlocked() || counted.has(key) || isFreeKey(key) || /^zq-/.test(key || "")) return true;
     if (left("exercicios") <= 0) { openPaywall("exercicios"); return false; }
@@ -750,6 +764,7 @@
   function meterHTML() {
     if (unlocked()) return "";
     const m = (k, label) => { const max = LIM[k], u = Math.min(max, used[USE_KEY[k]]); return `<div class="meter"><div class="lab"><span>${label}</span><span class="num">${u}/${max}</span></div><div class="bar"><i style="width:${(u / max) * 100}%"></i></div></div>`; };
+    if (algumMod()) return `<div class="card meters"><span class="eyebrow">${ic("lock")} Fora das tuas partes</span>${m("exercicios", "Exercícios")}<p class="small muted" style="margin:6px 0 0">IA: 10 perguntas e ${modAtivo("escrita") ? 10 : 2} correções por dia.</p><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall">Desbloquear tudo</button></div>`;
     return `<div class="card meters"><span class="eyebrow">${ic("lock")} Plano grátis</span>${m("exercicios", "Exercícios")}${m("explicador", "Perguntas ao explicador")}${m("correcao", "Correções com IA")}<button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear tudo</button></div>`;
   }
   function refreshMeters() {
@@ -794,6 +809,7 @@
         <div class="pw-opt main"><span class="pw-tag">Melhor opção</span><b>Completo</b><span class="pw-pr">${esc(C.PRECO)}</span><small>pagamento único<br>acesso até ao exame</small>${pay}</div>
         ${C.PAYMENT_LINK_MES ? `<div class="pw-opt"><span class="pw-tag lt">Flexível</span><b>Mensal</b><span class="pw-pr">${esc(C.PRECO_MES || "4,99 €")}<em>/mês</em></span><small>renova todos os meses<br>cancelas quando quiseres</small><a class="btn btn-ghost" href="${esc(payHref(C.PAYMENT_LINK_MES))}" rel="noopener" data-buy data-mes>Subscrever</a></div>` : ""}
       </div>
+      ${MODS.some((m) => m.link) ? `<p class="pw-partes">Só precisas de uma parte? <a href="#partes" data-act="modal-close">Mensalidades desde ${esc(MODS.filter((m) => m.link).map((m) => m.preco).sort((a, b) => parseFloat(a.replace(",", ".")) - parseFloat(b.replace(",", ".")))[0])}/mês</a></p>` : ""}
       ${testeDisp() ? `<button class="pw-teste" type="button" data-act="teste">${icFill("bolt")}<span>Ainda não sabes? <b>Experimenta tudo 7 dias grátis</b>, sem cartão.</span></button>` : ""}
       <p class="small muted buy-terms">${G ? `Garantia de ${G} dias no pagamento único. ` : ""}Ao comprar, aceitas os <a href="#termos" data-act="modal-close">Termos e condições</a>.</p>
       <button class="btn btn-soft btn-sm pw-nao" type="button" data-act="modal-close">Agora não</button>`);
@@ -1487,7 +1503,7 @@
 
   function previsaoTeaser() {
     if (!H.previsao.length) return "";
-    const full = unlocked();
+    const full = temMod("exames");
     const top = H.previsao.slice(0, FREE_PREV + 2);
     return `<section class="section" id="previsao" style="padding-top:10px">
       <div class="wrap">
@@ -1534,6 +1550,18 @@
       : `<button class="btn btn-primary" type="button" disabled>Pagamentos disponíveis brevemente</button>`;
     const mesHref = C.PAYMENT_LINK_MES ? esc(payHref(C.PAYMENT_LINK_MES)) : "";
     const ok = (t) => `<li>${t}</li>`;
+    const mesCard = C.PAYMENT_LINK_MES ? `<div class="plan plan-mes rv">
+        <div class="plan-head"><h3>Mensal</h3><p class="plan-sub">Para um teste ou um período</p></div>
+        <div class="price">${esc(C.PRECO_MES || "4,99 €")}<small>por mês · cancelas quando quiseres</small></div>
+        <a class="btn btn-dark plan-cta" href="${mesHref}" rel="noopener" data-buy data-mes>Subscrever ${ic("arrow")}</a>
+        <ul>
+          ${ok("Tudo o que está no plano Completo")}
+          ${ok("Explicador e correção com IA, sem os limites do plano grátis")}
+          ${ok("Renova sozinho todos os meses")}
+          ${ok("Cancelas a qualquer momento, sem fidelização")}
+        </ul>
+        <p class="ancora-plan">Até ao exame, o pagamento único fica mais barato.</p>
+      </div>` : "";
     return `<div class="plans${C.PAYMENT_LINK_MES ? " tres" : ""}">
       <div class="plan plan-free rv">
         <div class="plan-head"><h3>Grátis</h3><p class="plan-sub">Para conheceres a app</p></div>
@@ -1569,19 +1597,9 @@
         </ul>
         <p class="ancora-plan">Uma explicação custa 15 a 20 € por hora. Aqui tens tudo até ao exame.</p>
       </div>
-      ${C.PAYMENT_LINK_MES ? `<div class="plan plan-mes rv">
-        <div class="plan-head"><h3>Mensal</h3><p class="plan-sub">Para um teste ou um período</p></div>
-        <div class="price">${esc(C.PRECO_MES || "4,99 €")}<small>por mês · cancelas quando quiseres</small></div>
-        <a class="btn btn-dark plan-cta" href="${mesHref}" rel="noopener" data-buy data-mes>Subscrever ${ic("arrow")}</a>
-        <ul>
-          ${ok("Tudo o que está no plano Completo")}
-          ${ok("Explicador e correção com IA, sem os limites do plano grátis")}
-          ${ok("Renova sozinho todos os meses")}
-          ${ok("Cancelas a qualquer momento, sem fidelização")}
-        </ul>
-        <p class="ancora-plan">Até ao exame, o pagamento único fica mais barato.</p>
-      </div>` : ""}
+      ${mesCard}
     </div>
+    ${modulosHTML()}
     <div class="plans-extra">
       ${testeDisp() ? `<div class="teste-band rv"><div class="tb-txt"><b>Ainda não sabes?</b><span>Experimenta o plano Completo 7 dias grátis. Sem cartão e sem compromisso.</span></div><button class="btn btn-yellow" type="button" data-act="teste">${icFill("bolt")} Experimentar 7 dias grátis</button></div>` : ""}
       <div class="plans-links">
@@ -1827,6 +1845,19 @@
       </div>
     </section>`;
   }
+  /* «Só precisas de uma parte?» — mensalidades por partes, abaixo dos planos principais */
+  function modulosHTML() {
+    const ms = MODS.filter((m) => m.link);
+    if (!ms.length || unlocked()) return "";
+    return `<section class="partes rv" id="partes" aria-label="Mensalidades por partes">
+      <div class="pt-h"><b>Só precisas de uma parte?</b><span>Mensalidade só para o que te falta. Cancelas quando quiseres.</span></div>
+      <div class="pt-grid">${ms.map((m) => `<div class="pt-card${modAtivo(m.id) ? " ativo" : ""}">
+        <b>${esc(m.nome)}</b><span class="pt-pr">${esc(m.preco)}<em>/mês</em></span><small>${esc(m.desc)}</small>
+        ${modAtivo(m.id) ? `<span class="pt-ok">${ic("check")} Ativa</span>` : `<a class="btn btn-ghost btn-sm" href="${esc(payHref(m.link, true))}" rel="noopener" data-buy data-mod="${m.id}">Subscrever</a>`}
+      </div>`).join("")}</div>
+      <p class="pt-nota">Duas partes já custam mais do que o plano Mensal com tudo${C.PRECO_MES ? ` (${esc(C.PRECO_MES)}/mês)` : ""}, e até ao exame o pagamento único fica ainda mais barato.</p>
+    </section>`;
+  }
   function streakWarnHTML() {
     return streak() > 0 && !st.days.includes(today()) ? `<a class="streak-warn rv" href="#treino">${icFill("flame")}<span>Ainda não estudaste hoje. A tua sequência de ${streak()} ${streak() === 1 ? "dia" : "dias"} acaba à meia-noite. <b>Faz um treino de 5 minutos</b></span>${ic("arrow")}</a>` : "";
   }
@@ -1904,7 +1935,7 @@
 
   function hotChip(t) {
     const i = prevIdx(t.id), p = H.previsao[i];
-    if (!p || p.nivel < 2 || !(unlocked() || i < FREE_PREV)) return "";
+    if (!p || p.nivel < 2 || !(temMod("exames") || i < FREE_PREV)) return "";
     return `<span class="chip hot">${icFill("flame")} ${NIVEL[p.nivel][0]} em 2027</span>`;
   }
   function historicoHTML(t) {
@@ -1912,7 +1943,7 @@
     const itens = itensDoTopico(t.id);
     const i = prevIdx(t.id), p = H.previsao[i];
     if (!provas.length && !itens.length && !p) return "";
-    const open = unlocked() || i < FREE_PREV;
+    const open = temMod("exames") || i < FREE_PREV;
     let h = `<div class="hist-box rv">`;
     if (p) h += open
       ? `<div class="hist-prev"><span class="nivel ${NIVEL[p.nivel][1]}">${icFill("flame")} ${NIVEL[p.nivel][0]} em 2027</span><span>${esc(p.motivo)}</span><a href="#provaveis">Ver previsão ${ic("arrow")}</a></div>`
@@ -2049,7 +2080,7 @@
       <p>${REAL.length} exames nacionais (${anosTxt}) resolvidos item a item, cada item ligado à matéria que tens de rever, e um Exame Previsto para 2027.</p></div>
       ${PREV ? `<a class="prev-card rv" href="#e-${PREV.id}">
         <span class="flag">${icFill("flame")} Novo</span>
-        ${unlocked() ? "" : `<span class="lock">${ic("lock", 'width="20" height="20"')}</span>`}
+        ${temMod("exames") ? "" : `<span class="lock">${ic("lock", 'width="20" height="20"')}</span>`}
         <div class="pc-main">
           <span class="eyebrow" style="color:#fff;opacity:.92">Previsão Nota20 · formato oficial</span>
           <h2>${esc(PREV.titulo)}</h2>
@@ -2064,7 +2095,7 @@
         ${REAL.map(examCard).join("")}
         <a class="card exam-card exam-sim rv" href="#simulado">
           <span class="year" style="color:#ffe9a6">200</span>
-          ${unlocked() ? "" : `<span class="lock">${ic("lock", 'width="18" height="18"')}</span>`}
+          ${temMod("exames") ? "" : `<span class="lock">${ic("lock", 'width="18" height="18"')}</span>`}
           <span class="eyebrow">Simulados · formato oficial</span>
           <h3 style="font-size:1.5rem">${SIMS.length} simulados Nota20</h3>
           <div class="temas"><span class="chip">Camões</span><span class="chip">Pessoa e heterónimos</span><span class="chip">Antero</span><span class="chip">Texto de opinião</span></div>
@@ -2096,7 +2127,7 @@
     }
     const keys = [];
     app.innerHTML = `<div class="wrap" style="padding-bottom:60px">${head}
-      ${e.grupos.map((g, gi) => (gi > 0 && !unlocked()) ? `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
+      ${e.grupos.map((g, gi) => (gi > 0 && !temMod("exames")) ? `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
         <div class="lock-card"><span class="lk">${ic("lock")}</span><div><b>${g.partes.reduce((n, p) => n + p.itens.length, 0)} itens resolvidos e explicados</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span></div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="exame">Desbloquear</button></div></section>` : `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
         ${g.partes.map((p, pi) => `<h3 class="part-title">${esc(p.nome)}</h3>
           ${p.intro ? `<p class="muted" style="font-weight:600">${esc(p.intro)}</p>` : ""}
@@ -2110,7 +2141,7 @@
   /* ---------- Tópicos prováveis 2027 ---------- */
   function renderProvaveis() {
     const N = H.provas.length;
-    const full = unlocked();
+    const full = temMod("exames");
     const lit = TOPICS.filter((t) => t.grupo === "I");
     const gram = TOPICS.filter((t) => t.grupo === "II" && t.id !== "leitura");
     const esc3 = TOPICS.filter((t) => G3[t.id]);
@@ -3042,6 +3073,7 @@
       <section><h2>3. Preço e pagamento</h2>
         <p><b>Pagamento único:</b> ${esc(C.PRECO)}, sem subscrição e sem renovação automática. ${iva}</p>
         ${C.PAYMENT_LINK_MES ? `<p><b>Plano mensal:</b> ${esc(C.PRECO_MES || "4,99 €")} por mês, com o mesmo acesso do plano Completo. A subscrição renova automaticamente todos os meses, na mesma data, até a cancelares. Podes cancelar a qualquer momento, sem custos, escrevendo para ${esc(C.CONTACTO_EMAIL)} (ou pelo link da fatura): não há novas cobranças e o acesso mantém-se até ao fim do mês já pago. O plano mensal só aceita cartão.</p>` : ""}
+        ${MODS.some((m) => m.link) ? `<p><b>Mensalidades por partes:</b> ${MODS.filter((m) => m.link).map((m) => `${esc(m.nome)} (${esc(m.preco)}/mês)`).join(", ")}. Cada uma dá acesso só à parte indicada e renova automaticamente todos os meses, até a cancelares; o acesso mantém-se até ao fim do mês já pago. Os códigos de desconto dos parceiros não se aplicam às mensalidades por partes.</p>` : ""}
         <p><b>Teste grátis:</b> quem cria conta recebe 7 dias do plano Completo, uma vez por conta, sem cartão e sem pagamento automático no fim.</p>
         <p>Pagas por ${esc(C.METODOS_PAGAMENTO || "MB WAY ou cartão")}. O pagamento é processado pela Stripe: a Nota20 não recebe nem guarda os dados do teu cartão. Recebes a fatura por email.</p></section>
       <section><h2>4. Acesso</h2>
@@ -3387,7 +3419,7 @@
   function setSimAns(key, patch) { st.sim.answers[key] = Object.assign({}, st.sim.answers[key], patch); saveSim(); }
 
   function renderSim() {
-    if (!unlocked()) {
+    if (!temMod("exames")) {
       app.innerHTML = `<div class="wrap" style="padding-bottom:60px"><div class="page-head"><span class="eyebrow">${ic("timer", 'width="18" height="18"')} Simulados</span><h1>${SIMS.length} simulados com tempo</h1><p>Provas originais no formato oficial: 120 minutos, 200 pontos e a regra dos 3 melhores opcionais.</p></div>
         <div class="grid grid-3" style="margin-bottom:22px">${SIMS.map((sm) => `<div class="card sim-card locked"><span class="lock">${ic("lock", 'width="18" height="18"')}</span><span class="eyebrow">Formato oficial</span><h3>${esc(sm.titulo)}</h3><p class="small muted" style="font-weight:600;margin:0">${esc(sm.descricao)}</p></div>`).join("")}</div>
         <div class="cta-band"><div><h2>Os simulados fazem parte do plano Completo</h2><p>Prova completa cronometrada, com nota automática nos itens de escolha e correção das respostas abertas.</p><div class="row" style="margin-top:18px"><a class="btn btn-yellow" href="#precos">Ver plano Completo · ${esc(C.PRECO)}</a>${G ? `<span style="font-weight:800;opacity:.92">${ic("shield", 'width="18" height="18" style="vertical-align:-3px"')} Garantia de ${G} dias</span>` : ""}</div></div>${lince()}</div></div>`;
@@ -4537,10 +4569,12 @@
     if (buy) {
       GC.event("comprar-clique");
       const cod = () => { const pc = parceiroAtivo(); return pc ? pc.codigo : ""; };
-      const lk = buy.hasAttribute("data-mes") ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
+      const modC = buy.dataset.mod ? MODS.find((m) => m.id === buy.dataset.mod) : null;
+      const lk = modC ? modC.link : buy.hasAttribute("data-mes") ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
+      if (modC) GC.event("comprar-parte-clique", { parte: modC.id });
       if (buy.hasAttribute("data-mes")) GC.event("comprar-mensal-clique");
-      if (CONTA.on && !CONTA.user) { ev.preventDefault(); closeModal(); if (buy.hasAttribute("data-mes")) ssSet("n20:pos-mes", "1"); openLogin("comprar", () => { AOVIVO.checkout(cod()); location.href = payHref(lk); }); return; }
-      buy.href = payHref(lk);
+      if (CONTA.on && !CONTA.user) { ev.preventDefault(); closeModal(); if (buy.hasAttribute("data-mes")) ssSet("n20:pos-mes", "1"); openLogin("comprar", () => { AOVIVO.checkout(cod()); location.href = payHref(lk, !!modC); }); return; }
+      buy.href = payHref(lk, !!modC);
       AOVIVO.checkout(cod());
     }
     if (ev.target.closest("a[data-pack]")) AOVIVO.pack();
