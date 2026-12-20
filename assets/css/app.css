@@ -3862,3 +3862,50 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
 [data-theme="dark"] ::selection { background: rgba(255, 177, 94, 0.35); color: #fff; }
 @media (prefers-reduced-transparency: reduce) { [data-theme="dark"] :is(.top, .tabbar) { backdrop-filter: none; -webkit-backdrop-filter: none; background: #13162f; } }
 [data-theme="dark"] .hm-ia { background: radial-gradient(90% 140% at 0% 0%, rgba(255, 150, 60, 0.2), transparent 55%), linear-gradient(135deg, #18226a, #2b4bd0 80%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 50px -24px rgba(20, 40, 140, 0.9); }
+
+/* ---- modo escuro · camada premium: vidro escuro com arestas de luz ---- */
+:root[data-theme="dark"] {
+  --bg: #0c0f24;
+  --surface: #151935;
+  --edge-grad: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 38%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 177, 94, 0.12));
+}
+/* grão muito fino por cima do céu: tira o ar de cor digital lisa */
+[data-theme="dark"] body {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(900px 620px at 8% -8%, rgba(255, 150, 60, 0.15), transparent 62%),
+    radial-gradient(1000px 760px at 100% 0%, rgba(72, 104, 255, 0.16), transparent 60%),
+    radial-gradient(800px 700px at 50% 120%, rgba(110, 80, 255, 0.10), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+/* cartões: vidro escuro, aresta de luz em degradê em vez de contorno cinzento */
+[data-theme="dark"] :is(.card, .est-tabs, .pill, .opt):not(.mat-card):not(.lock-card) {
+  border-color: transparent;
+  background: linear-gradient(180deg, rgba(28, 33, 66, 0.92), rgba(17, 20, 44, 0.92)) padding-box, var(--edge-grad) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 20px 44px -24px rgba(0, 0, 0, 0.85);
+}
+[data-theme="dark"] .opt:hover:not([disabled]) { background: linear-gradient(180deg, #232a58, #1a1f46) padding-box, linear-gradient(160deg, #7d9cff, rgba(125, 156, 255, 0.2)) border-box; box-shadow: 0 10px 30px -16px rgba(80, 120, 255, 0.7); }
+/* blocos de destaque: tinta profunda com a cor a nascer de um canto */
+[data-theme="dark"] :is(.hoje, .hm-ia, .cont-main) {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgba(255, 150, 60, 0.20), transparent 60%) padding-box,
+    radial-gradient(90% 140% at 0% 100%, rgba(79, 125, 255, 0.45), transparent 65%) padding-box,
+    linear-gradient(135deg, #141a48, #121535) padding-box,
+    linear-gradient(135deg, rgba(125, 156, 255, 0.7), rgba(125, 156, 255, 0.08) 45%, rgba(255, 177, 94, 0.55)) border-box;
+  box-shadow: 0 30px 70px -34px rgba(40, 70, 220, 0.9);
+}
+[data-theme="dark"] .banner {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(80% 160% at 100% 0%, var(--g) 0%, transparent 62%) padding-box,
+    radial-gradient(60% 120% at 0% 100%, color-mix(in srgb, var(--g) 35%, transparent), transparent 70%) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--g-d) 40%, #0c0f24), #12152f) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--g) 80%, white), rgba(255, 255, 255, 0.06) 45%, color-mix(in srgb, var(--g) 50%, transparent)) border-box;
+  box-shadow: 0 34px 80px -36px color-mix(in srgb, var(--g) 70%, black);
+}
+[data-theme="dark"] .banner::after { background: radial-gradient(circle, color-mix(in srgb, var(--g) 30%, transparent), transparent 70%); }
+[data-theme="dark"] .est-tabs a[aria-current="page"] { background: linear-gradient(180deg, #5a86ff, #3e6af2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 24px -10px rgba(79, 125, 255, 0.8); }
+[data-theme="dark"] .btn-primary { background: linear-gradient(180deg, #6a92ff, #3f69ee); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 0 #1d3590, 0 10px 22px -10px rgba(79, 125, 255, 0.9); }
+[data-theme="dark"] :is(h1, h2) { letter-spacing: -0.015em; }
