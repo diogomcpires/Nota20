@@ -750,7 +750,7 @@
   /* ---------- plano grátis: limites e ecrã de desbloqueio ---------- */
   const USE_KEY = { exercicios: "ex", explicador: "chat", correcao: "fix" };
   const left = (kind) => Math.max(0, LIM[kind] - used[USE_KEY[kind]]);
-  const canUse = (kind) => unlocked() || (kind === "correcao" && modAtivo("escrita")) || left(kind) > 0;
+  const canUse = (kind) => unlocked() || (kind === "correcao" && modAtivo("escrita")) || algumMod() || left(kind) > 0; /* com uma parte, o servidor aplica o limite diário */
   function consume(kind) { if (unlocked()) return; used[USE_KEY[kind]] += 1; store.set("used", used); refreshMeters(); }
   const FREE_IDS = new Set(TOPICS.filter((t) => t.free).map((t) => t.id));
   const isFreeKey = (key) => { const m = /^t-(.+)-\d+$/.exec(key || ""); return !!(m && (FREE_IDS.has(m[1]) || isExtra(m[1]) || modAtivo(modDe(TOPICS.find((t) => t.id === m[1]))))); };
@@ -764,6 +764,7 @@
   function meterHTML() {
     if (unlocked()) return "";
     const m = (k, label) => { const max = LIM[k], u = Math.min(max, used[USE_KEY[k]]); return `<div class="meter"><div class="lab"><span>${label}</span><span class="num">${u}/${max}</span></div><div class="bar"><i style="width:${(u / max) * 100}%"></i></div></div>`; };
+    if (algumMod()) return `<div class="card meters"><span class="eyebrow">${ic("lock")} Fora das tuas partes</span>${m("exercicios", "Exercícios")}<p class="small muted" style="margin:6px 0 0">IA: 10 perguntas e ${modAtivo("escrita") ? 10 : 2} correções por dia.</p><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall">Desbloquear tudo</button></div>`;
     return `<div class="card meters"><span class="eyebrow">${ic("lock")} Plano grátis</span>${m("exercicios", "Exercícios")}${m("explicador", "Perguntas ao explicador")}${m("correcao", "Correções com IA")}<button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear tudo</button></div>`;
   }
   function refreshMeters() {
