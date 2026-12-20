@@ -112,6 +112,8 @@
   /* «ou só esta parte»: aparece junto aos bloqueios, para quem ainda não tem tudo */
   const parteSug = (id, txt) => { const m = modInfo(id); if (!m || unlocked() || modAtivo(id)) return "";
     return `<a class="lk-parte" href="${esc(payHref(m.link, true))}" rel="noopener" data-buy data-mod="${m.id}">${txt || `Ou só ${esc(m.nome)}`}: <b>${esc(m.preco)}/mês</b></a>`; };
+  /* o preço mais baixo das partes, para o «desde 2,99 €/mês» */
+  const parteMin = () => { const ps = MODS.filter((m) => m.link && !modAtivo(m.id)).map((m) => m.preco).sort((a, b) => parseFloat(a.replace(",", ".")) - parseFloat(b.replace(",", "."))); return ps[0] || ""; };
   let pwParte = null; /* a parte que faz sentido sugerir no próximo ecrã de pagamento */
   const modDe = (x) => (x && x.grupo && !x.grupos ? GRUPO_MOD[x.grupo] : x && x.grupos ? "exames" : null);
   const canOpen = (x) => !!(x && (x.free || unlocked() || modAtivo(modDe(x)) || (x.titulo && isExtra(x.id) && x.resumo)));
@@ -770,7 +772,7 @@
     if (unlocked()) return "";
     const m = (k, label) => { const max = LIM[k], u = Math.min(max, used[USE_KEY[k]]); return `<div class="meter"><div class="lab"><span>${label}</span><span class="num">${u}/${max}</span></div><div class="bar"><i style="width:${(u / max) * 100}%"></i></div></div>`; };
     if (algumMod()) return `<div class="card meters"><span class="eyebrow">${ic("lock")} Fora das tuas partes</span>${m("exercicios", "Exercícios")}<p class="small muted" style="margin:6px 0 0">IA: 10 perguntas e ${modAtivo("escrita") ? 10 : 2} correções por dia.</p><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall">Desbloquear tudo</button></div>`;
-    return `<div class="card meters"><span class="eyebrow">${ic("lock")} Plano grátis</span>${m("exercicios", "Exercícios")}${m("explicador", "Perguntas ao explicador")}${m("correcao", "Correções com IA")}<button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear tudo</button></div>`;
+    return `<div class="card meters"><span class="eyebrow">${ic("lock")} Plano grátis</span>${m("exercicios", "Exercícios")}${m("explicador", "Perguntas ao explicador")}${m("correcao", "Correções com IA")}<button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear tudo</button>${parteMin() ? `<button class="mt-parte" type="button" data-act="paywall" data-r="topico">Ou só uma parte, desde ${esc(parteMin())}/mês</button>` : ""}</div>`;
   }
   function refreshMeters() {
     $$("[data-meters]").forEach((el) => {
@@ -1908,7 +1910,7 @@
     }[onde] || ["Desbloqueia o plano Completo", ""];
     const t = testeDisp();
     return `<div class="upsell up2 rv"><span class="tile bg-yellow">${icFill("crown")}</span>
-      <div><b>${txt[0]}</b><span>${txt[1]}</span><span class="up-p"><b>${esc(C.PRECO)}</b> até ao exame${C.PAYMENT_LINK_MES ? ` · ou <b>${esc(C.PRECO_MES || "4,99 €")}</b>/mês` : ""}</span></div>
+      <div><b>${txt[0]}</b><span>${txt[1]}</span><span class="up-p"><b>${esc(C.PRECO)}</b> até ao exame${C.PAYMENT_LINK_MES ? ` · ou <b>${esc(C.PRECO_MES || "4,99 €")}</b>/mês` : ""}${parteMin() ? ` · ou só uma parte desde <b>${esc(parteMin())}</b>/mês` : ""}</span></div>
       <div class="up-btns">${t ? `<button class="btn btn-yellow btn-sm" type="button" data-act="teste">${icFill("bolt")} 7 dias grátis</button>` : ""}<a class="btn ${t ? "btn-ghost" : "btn-primary"} btn-sm" href="#precos" data-up="${onde}">Ver planos ${ic("arrow")}</a></div></div>`;
   }
 
@@ -2759,7 +2761,7 @@
     if (!s) {
       s = document.createElement("aside"); s.id = "side-nav"; s.setAttribute("aria-label", "Menu");
       s.innerHTML = `<a class="sn-me" href="#ranking" aria-label="O teu nível e o ranking"></a>` + SIDE.map(([g, its], gi) => `<div class="sn-g sg${gi}"><span>${g}</span>${its.map(([k, h, i, l]) => `<a href="${h}" data-side="${k}"><span class="sn-ic">${i === "flame" ? icFill("flame") : ic(i)}</span><span>${l}</span>${k === "testes" ? '<i class="sn-dot" hidden></i>' : ""}</a>`).join("")}</div>`).join("")
-        + `<a class="sn-up" href="#precos"><span class="sn-ic">${icFill("bolt")}</span><span><b>Plano Completo</b><small>Desbloqueia tudo</small></span></a>`;
+        + `<a class="sn-up" href="#precos"><span class="sn-ic">${icFill("bolt")}</span><span><b>Plano Completo</b><small>${parteMin() ? `Ou partes desde ${esc(parteMin())}/mês` : "Desbloqueia tudo"}</small></span></a>`;
       document.body.appendChild(s);
     }
     topoSet();

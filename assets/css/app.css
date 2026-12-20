@@ -3952,3 +3952,5 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
 .lock-card .lk-parte { color: var(--blue-d); }
 [data-theme="dark"] .lock-card .lk-parte { color: #9bb4ff; }
 .lk-parte b { white-space: nowrap; }
+.mt-parte { display: block; width: 100%; margin-top: 8px; padding: 4px; border: 0; background: none; font: inherit; font-weight: 700; font-size: .84rem; color: var(--blue-d); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-theme="dark"] .mt-parte { color: #9bb4ff; }
