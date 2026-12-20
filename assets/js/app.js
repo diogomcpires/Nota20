@@ -108,6 +108,11 @@
   const modAtivo = (m) => !!m && !!modAte[m] && Date.parse(modAte[m]) > Date.now();
   const temMod = (m) => unlocked() || modAtivo(m);
   const algumMod = () => MODS.some((m) => modAtivo(m.id));
+  const modInfo = (id) => MODS.find((m) => m.id === id && m.link);
+  /* «ou só esta parte»: aparece junto aos bloqueios, para quem ainda não tem tudo */
+  const parteSug = (id, txt) => { const m = modInfo(id); if (!m || unlocked() || modAtivo(id)) return "";
+    return `<a class="lk-parte" href="${esc(payHref(m.link, true))}" rel="noopener" data-buy data-mod="${m.id}">${txt || `Ou só ${esc(m.nome)}`}: <b>${esc(m.preco)}/mês</b></a>`; };
+  let pwParte = null; /* a parte que faz sentido sugerir no próximo ecrã de pagamento */
   const modDe = (x) => (x && x.grupo && !x.grupos ? GRUPO_MOD[x.grupo] : x && x.grupos ? "exames" : null);
   const canOpen = (x) => !!(x && (x.free || unlocked() || modAtivo(modDe(x)) || (x.titulo && isExtra(x.id) && x.resumo)));
 
@@ -780,6 +785,14 @@
       });
     });
   }
+  /* no ecrã de pagamento: as partes, com a que faz sentido para este bloqueio em primeiro lugar */
+  function pwPartesHTML(reason) {
+    const ms = MODS.filter((m) => m.link && !modAtivo(m.id));
+    if (!ms.length) return "";
+    const sug = { exame: "exames", provaveis: "exames", previsto: "exames", simulado: "exames", correcao: "escrita", topico: pwParte }[reason] || null;
+    const ord = ms.slice().sort((a, b) => (b.id === sug) - (a.id === sug));
+    return `<div class="pw-partes"><p>Só precisas de uma parte? Mensalidade só para o que te falta.</p><div class="pw-pt">${ord.map((m) => `<a class="pw-pt-o${m.id === sug ? " sug" : ""}" href="${esc(payHref(m.link, true))}" rel="noopener" data-buy data-mod="${m.id}">${m.id === sug ? `<i>Para isto</i>` : ""}<b>${esc(m.nome)}</b><span>${esc(m.preco)}/mês</span></a>`).join("")}</div></div>`;
+  }
   function openPaywall(reason) {
     GC.event("paywall-" + reason);
     saidaVer();
@@ -809,7 +822,7 @@
         <div class="pw-opt main"><span class="pw-tag">Melhor opção</span><b>Completo</b><span class="pw-pr">${esc(C.PRECO)}</span><small>pagamento único<br>acesso até ao exame</small>${pay}</div>
         ${C.PAYMENT_LINK_MES ? `<div class="pw-opt"><span class="pw-tag lt">Flexível</span><b>Mensal</b><span class="pw-pr">${esc(C.PRECO_MES || "4,99 €")}<em>/mês</em></span><small>renova todos os meses<br>cancelas quando quiseres</small><a class="btn btn-ghost" href="${esc(payHref(C.PAYMENT_LINK_MES))}" rel="noopener" data-buy data-mes>Subscrever</a></div>` : ""}
       </div>
-      ${MODS.some((m) => m.link) ? `<p class="pw-partes">Só precisas de uma parte? <a href="#partes" data-act="modal-close">Mensalidades desde ${esc(MODS.filter((m) => m.link).map((m) => m.preco).sort((a, b) => parseFloat(a.replace(",", ".")) - parseFloat(b.replace(",", ".")))[0])}/mês</a></p>` : ""}
+      ${pwPartesHTML(reason)}
       ${testeDisp() ? `<button class="pw-teste" type="button" data-act="teste">${icFill("bolt")}<span>Ainda não sabes? <b>Experimenta tudo 7 dias grátis</b>, sem cartão.</span></button>` : ""}
       <p class="small muted buy-terms">${G ? `Garantia de ${G} dias no pagamento único. ` : ""}Ao comprar, aceitas os <a href="#termos" data-act="modal-close">Termos e condições</a>.</p>
       <button class="btn btn-soft btn-sm pw-nao" type="button" data-act="modal-close">Agora não</button>`);
@@ -1773,7 +1786,7 @@
           : `<div class="grid grid-3">${ts.map(topicCard).join("")}</div>`;
         const comec = ts.filter((t) => st.studied.has(t.id) || dominio(t).n).length;
         return `<section class="group-block g-${g}">
-          <div class="group-title gt2"><div class="gt"><span class="gi">${g}</span><div><h2>${GRUPOS[g].nome} · ${GRUPOS[g].desc}</h2><span class="gsub">${ts.length} tópicos · ${comec} começados · ${done} estudados</span></div></div>
+          <div class="group-title gt2"><div class="gt"><span class="gi">${g}</span><div><h2>${GRUPOS[g].nome} · ${GRUPOS[g].desc}</h2><span class="gsub">${ts.length} tópicos · ${comec} começados · ${done} estudados</span>${parteSug(GRUPO_MOD[g], "Só este grupo")}</div></div>
             <div class="gprog" title="${done} de ${ts.length} estudados"><b>${pct}% do grupo</b><span class="dom-bar"><i style="width:${pct}%"></i></span></div></div>
           ${inner}</section>${g === "I" && f === "todos" ? upsellHTML("estudar") : ""}`;
       }).join("")}
@@ -2001,7 +2014,8 @@
     </div>`;
     const full = canOpen(t);
     const done = st.studied.has(t.id);
-    const lockCard = (txt) => `<div class="lock-card rv"><span class="lk">${ic("lock")}</span><div><b>${txt}</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span></div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear</button></div>`;
+    pwParte = modDe(t);
+    const lockCard = (txt) => `<div class="lock-card rv"><span class="lk">${ic("lock")}</span><div><b>${txt}</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug(modDe(t), `Ou só a ${esc((modInfo(modDe(t)) || {}).nome || "")}`)}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear</button></div>`;
     const resumo = full ? t.resumo : amostraResumo(t.resumo);
     const pontos = full ? t.pontos : t.pontos.slice(0, 1);
     const tipoTxt = { mc: "Escolha múltipla", multi: "Seleção", completar: "Completamento", aberta: "Resposta restrita", texto: "Resposta extensa" };
@@ -2128,7 +2142,7 @@
     const keys = [];
     app.innerHTML = `<div class="wrap" style="padding-bottom:60px">${head}
       ${e.grupos.map((g, gi) => (gi > 0 && !temMod("exames")) ? `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
-        <div class="lock-card"><span class="lk">${ic("lock")}</span><div><b>${g.partes.reduce((n, p) => n + p.itens.length, 0)} itens resolvidos e explicados</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span></div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="exame">Desbloquear</button></div></section>` : `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
+        <div class="lock-card"><span class="lk">${ic("lock")}</span><div><b>${g.partes.reduce((n, p) => n + p.itens.length, 0)} itens resolvidos e explicados</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug("exames", "Ou só os Exames")}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="exame">Desbloquear</button></div></section>` : `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
         ${g.partes.map((p, pi) => `<h3 class="part-title">${esc(p.nome)}</h3>
           ${p.intro ? `<p class="muted" style="font-weight:600">${esc(p.intro)}</p>` : ""}
           ${p.texto ? `<div class="textbox">${p.texto}</div>` : ""}
@@ -2176,7 +2190,7 @@
 
       <div class="block-title" style="margin-top:34px"><span class="n">1</span><h2>A nossa aposta para 2027</h2></div>
       <div class="preds">${cards}</div>
-      ${full ? "" : `<div class="lock-card rv" style="margin-top:16px"><span class="lk">${ic("lock")}</span><div><b>Mais ${H.previsao.length - FREE_PREV} tópicos ordenados, com o motivo de cada um</b><span>E o Exame Previsto 2027, com todos os itens resolvidos${G ? ` · garantia de ${G} dias` : ""}.</span></div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="provaveis">Desbloquear</button></div>`}
+      ${full ? "" : `<div class="lock-card rv" style="margin-top:16px"><span class="lk">${ic("lock")}</span><div><b>Mais ${H.previsao.length - FREE_PREV} tópicos ordenados, com o motivo de cada um</b><span>E o Exame Previsto 2027, com todos os itens resolvidos${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug("exames", "Ou só os Exames")}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="provaveis">Desbloquear</button></div>`}
 
       ${PREV ? `<a class="prev-card rv" href="#e-${PREV.id}" style="margin-top:30px">
         <span class="flag">${icFill("flame")} Feito com esta previsão</span>
