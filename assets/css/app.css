@@ -3800,3 +3800,133 @@ body.promo-home:not(.promo-scrolled) .promo-bar.teste-bar { opacity: 1; pointer-
     color: #1cac52
 }
 /* ==== FIM DO TEMA ESCURO GERADO ==== */
+
+/* ============================================================
+   Modo escuro · «noite de estudo»
+   Céu índigo profundo (não preto), luz quente de candeeiro vinda
+   do canto superior, cartões em tinta com um fio de luz no topo
+   e cores de apoio translúcidas em vez de blocos baços.
+   ============================================================ */
+:root[data-theme="dark"] {
+  --bg: #11142b;
+  --bg-2: #1b1f40;
+  --surface: #191d3b;
+  --surface-2: #21264b;
+  --ink: #eef1ff;
+  --muted: #a3abd6;
+  --line: rgba(163, 178, 255, 0.13);
+  --blue: #4f7dff;
+  --blue-d: #2b4fc4;
+  --blue-50: rgba(111, 149, 255, 0.13);
+  --yellow-50: rgba(255, 199, 44, 0.11);
+  --coral-50: rgba(255, 107, 91, 0.13);
+  --violet-50: rgba(255, 138, 42, 0.13);
+  --mint-50: rgba(20, 184, 119, 0.13);
+  --teal-50: rgba(18, 165, 148, 0.14);
+  --lamp: #ffb15e;
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -20px rgba(0, 0, 0, 0.7);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 70px -28px rgba(0, 0, 0, 0.8);
+}
+/* a luz do candeeiro: âmbar no canto de cima, azul frio do outro lado */
+[data-theme="dark"] body {
+  background:
+    radial-gradient(900px 620px at 8% -8%, rgba(255, 150, 60, 0.16), transparent 62%),
+    radial-gradient(1000px 760px at 100% 0%, rgba(72, 104, 255, 0.15), transparent 60%),
+    radial-gradient(800px 700px at 50% 120%, rgba(72, 104, 255, 0.08), transparent 60%),
+    var(--bg) fixed;
+  background-attachment: fixed;
+}
+[data-theme="dark"] .card,
+[data-theme="dark"] .pill,
+[data-theme="dark"] .opt { background: linear-gradient(180deg, #1d2144, #181c39); border-color: var(--line); box-shadow: var(--shadow); }
+[data-theme="dark"] .opt:hover:not([disabled]) { background: linear-gradient(180deg, #232a58, #1c2148); border-color: #5a82ff; box-shadow: 0 6px 0 #1b2350; }
+[data-theme="dark"] :is(textarea, input[type="text"], input[type="email"], input[type="number"], input[type="search"], select, .textbox) { background: rgba(7, 9, 24, 0.55); border-color: rgba(163, 178, 255, 0.16); }
+[data-theme="dark"] :is(textarea, input):focus { background: rgba(7, 9, 24, 0.75); border-color: #6f95ff; box-shadow: 0 0 0 4px rgba(111, 149, 255, 0.16); }
+[data-theme="dark"] .btn-primary { background: linear-gradient(180deg, #5a86ff, #3e6af2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 0 #24409e; }
+
+/* barra de cima: vidro escuro com a luz quente nas pontas */
+[data-theme="dark"] .top {
+  background:
+    radial-gradient(40% 260% at 0% 0%, rgba(255, 138, 42, 0.28), transparent 70%),
+    radial-gradient(40% 260% at 100% 0%, rgba(255, 138, 42, 0.18), transparent 70%),
+    rgba(15, 18, 40, 0.78);
+  backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06); box-shadow: 0 10px 30px -20px rgba(0, 0, 0, 0.8);
+}
+[data-theme="dark"] .tabbar { background: rgba(15, 18, 40, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid rgba(255, 255, 255, 0.07); }
+[data-theme="dark"] .foot { background: #0d1024; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+
+/* menu lateral: transparente sobre o céu, e o item ativo aceso pelo candeeiro */
+@media (min-width: 1100px) { [data-theme="dark"] body.has-side #side-nav { background: linear-gradient(180deg, rgba(20, 24, 50, 0.8), rgba(15, 18, 40, 0.6)); } }
+[data-theme="dark"] body.has-side #side-nav { background: rgba(15, 18, 40, 0.72); border-right: 1px solid rgba(255, 255, 255, 0.05); box-shadow: none; }
+[data-theme="dark"] #side-nav a:hover { background: rgba(255, 255, 255, 0.05); }
+/* item ativo: a cor do grupo acende como um vidro iluminado, em vez de um bloco chapado */
+[data-theme="dark"] #side-nav .sg0 { --glow: 111, 149, 255; }
+[data-theme="dark"] #side-nav .sg1 { --glow: 255, 154, 74; }
+[data-theme="dark"] #side-nav .sg2 { --glow: 47, 209, 189; }
+[data-theme="dark"] #side-nav .sg3 { --glow: 155, 130, 255; }
+[data-theme="dark"] #side-nav :is(.sg0, .sg1, .sg2, .sg3) a[aria-current] { background: linear-gradient(100deg, rgba(var(--glow), 0.26), rgba(var(--glow), 0.05) 85%); color: #fff; box-shadow: inset 0 0 0 1px rgba(var(--glow), 0.38), 0 8px 22px -12px rgba(var(--glow), 0.6); }
+[data-theme="dark"] #side-nav :is(.sg0, .sg1, .sg2, .sg3) a[aria-current] .sn-ic { background: rgba(var(--glow), 0.9); color: #10132a; }
+[data-theme="dark"] #side-nav .sn-me { background: linear-gradient(135deg, #1a2152, #2a46b4); box-shadow: var(--edge), 0 10px 24px -12px rgba(0, 0, 0, 0.7); }
+[data-theme="dark"] #side-nav .sn-up { background: linear-gradient(120deg, rgba(255, 199, 44, 0.14), rgba(255, 138, 42, 0.08)); border-color: rgba(255, 199, 44, 0.4); }
+
+/* cartões de destaque: profundidade em vez de cor chapada */
+[data-theme="dark"] .banner { background: linear-gradient(180deg, rgba(10, 12, 30, 0) 35%, rgba(10, 12, 30, 0.32)), linear-gradient(120deg, var(--g) 0%, var(--g-d) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 30px 70px -30px rgba(0, 0, 0, 0.85); }
+[data-theme="dark"] .banner::after { background: radial-gradient(circle, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 70%); }
+[data-theme="dark"] .hoje { background: radial-gradient(120% 160% at 100% 0%, rgba(255, 150, 60, 0.22), transparent 55%), linear-gradient(135deg, #1a2670, #2c4fd6 75%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 50px -24px rgba(20, 40, 140, 0.9); }
+[data-theme="dark"] .hj-task { background: rgba(9, 12, 32, 0.55); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+[data-theme="dark"] .hj-task:hover { background: rgba(9, 12, 32, 0.7); }
+[data-theme="dark"] .mat-card { background: linear-gradient(135deg, rgba(255, 199, 44, 0.13), rgba(255, 138, 42, 0.05)) , #191d3b; border-color: rgba(255, 199, 44, 0.42); }
+[data-theme="dark"] .lock-card { background: linear-gradient(135deg, rgba(255, 150, 60, 0.12), rgba(255, 150, 60, 0.03)), #191d3b; border-color: rgba(255, 170, 90, 0.35); }
+[data-theme="dark"] .chip { background: rgba(255, 255, 255, 0.06); }
+[data-theme="dark"] ::selection { background: rgba(255, 177, 94, 0.35); color: #fff; }
+@media (prefers-reduced-transparency: reduce) { [data-theme="dark"] :is(.top, .tabbar) { backdrop-filter: none; -webkit-backdrop-filter: none; background: #13162f; } }
+[data-theme="dark"] .hm-ia { background: radial-gradient(90% 140% at 0% 0%, rgba(255, 150, 60, 0.2), transparent 55%), linear-gradient(135deg, #18226a, #2b4bd0 80%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 50px -24px rgba(20, 40, 140, 0.9); }
+
+/* ---- modo escuro · camada premium: vidro escuro com arestas de luz ---- */
+:root[data-theme="dark"] {
+  --bg: #0c0f24;
+  --surface: #151935;
+  --edge-grad: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 38%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 177, 94, 0.12));
+}
+/* grão muito fino por cima do céu: tira o ar de cor digital lisa */
+[data-theme="dark"] body {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(900px 620px at 8% -8%, rgba(255, 150, 60, 0.15), transparent 62%),
+    radial-gradient(1000px 760px at 100% 0%, rgba(72, 104, 255, 0.16), transparent 60%),
+    radial-gradient(800px 700px at 50% 120%, rgba(110, 80, 255, 0.10), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+/* cartões: vidro escuro, aresta de luz em degradê em vez de contorno cinzento */
+[data-theme="dark"] :is(.card, .est-tabs, .pill, .opt):not(.mat-card):not(.lock-card) {
+  border-color: transparent;
+  background: linear-gradient(180deg, rgba(28, 33, 66, 0.92), rgba(17, 20, 44, 0.92)) padding-box, var(--edge-grad) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 20px 44px -24px rgba(0, 0, 0, 0.85);
+}
+[data-theme="dark"] .opt:hover:not([disabled]) { background: linear-gradient(180deg, #232a58, #1a1f46) padding-box, linear-gradient(160deg, #7d9cff, rgba(125, 156, 255, 0.2)) border-box; box-shadow: 0 10px 30px -16px rgba(80, 120, 255, 0.7); }
+/* blocos de destaque: tinta profunda com a cor a nascer de um canto */
+[data-theme="dark"] :is(.hoje, .hm-ia, .cont-main) {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgba(255, 150, 60, 0.20), transparent 60%) padding-box,
+    radial-gradient(90% 140% at 0% 100%, rgba(79, 125, 255, 0.45), transparent 65%) padding-box,
+    linear-gradient(135deg, #141a48, #121535) padding-box,
+    linear-gradient(135deg, rgba(125, 156, 255, 0.7), rgba(125, 156, 255, 0.08) 45%, rgba(255, 177, 94, 0.55)) border-box;
+  box-shadow: 0 30px 70px -34px rgba(40, 70, 220, 0.9);
+}
+[data-theme="dark"] .banner {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(80% 160% at 100% 0%, var(--g) 0%, transparent 62%) padding-box,
+    radial-gradient(60% 120% at 0% 100%, color-mix(in srgb, var(--g) 35%, transparent), transparent 70%) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--g-d) 40%, #0c0f24), #12152f) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--g) 80%, white), rgba(255, 255, 255, 0.06) 45%, color-mix(in srgb, var(--g) 50%, transparent)) border-box;
+  box-shadow: 0 34px 80px -36px color-mix(in srgb, var(--g) 70%, black);
+}
+[data-theme="dark"] .banner::after { background: radial-gradient(circle, color-mix(in srgb, var(--g) 30%, transparent), transparent 70%); }
+[data-theme="dark"] .est-tabs a[aria-current="page"] { background: linear-gradient(180deg, #5a86ff, #3e6af2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 24px -10px rgba(79, 125, 255, 0.8); }
+[data-theme="dark"] .btn-primary { background: linear-gradient(180deg, #6a92ff, #3f69ee); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 0 #1d3590, 0 10px 22px -10px rgba(79, 125, 255, 0.9); }
+[data-theme="dark"] :is(h1, h2) { letter-spacing: -0.015em; }
