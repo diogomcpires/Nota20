@@ -420,7 +420,7 @@
     }[motivo] || "Guarda o teu progresso e usa a Nota20 em qualquer dispositivo.";
     const emApp = /Instagram|FBAN|FBAV|TikTok|musical_ly|Bytedance|Line\//i.test(navigator.userAgent);
     const g = C.GOOGLE_LOGIN && !emApp && !inFrame;
-    if (motivo === "comprar") ssSet("n20:pos-login", "comprar"); else ssSet("n20:pos-login", "");
+    if (motivo === "comprar") ssSet("n20:pos-login", "comprar"); else { ssSet("n20:pos-login", ""); ssSet("n20:pos-compra", ""); }
     openModal(`<h3>Entrar ou criar conta</h3>
       <p class="small muted" style="font-weight:600;margin:0 0 12px">${txt} Não precisas de palavra-passe${g ? "." : ": enviamos-te um código por email."}</p>
       ${g ? `<button class="btn btn-google" type="button" data-act="login-google"><svg class="gg" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar com Google</button><div class="ou"><span>ou com um código por email</span></div>` : ""}
@@ -3660,16 +3660,18 @@
   /* ---------- modal ---------- */
   /* janelas por cima da página (modais, popup do guia): o botão «voltar» do telemóvel fecha-as */
   const camadas = [];
+  let camadaSeq = 0;
   function abrirCamada(fechar) {
-    const c = { fechar, href: location.href };
+    const c = { fechar, href: location.href, id: ++camadaSeq };
     camadas.push(c);
-    try { history.pushState(Object.assign({}, history.state || {}, { n20c: camadas.length }), "", location.href); } catch (e) { /* segue */ }
+    try { history.pushState(Object.assign({}, history.state || {}, { n20c: c.id }), "", location.href); } catch (e) { /* segue */ }
     return c;
   }
   function camadaFechada(c) {
     const i = camadas.indexOf(c); if (i < 0) return;
     camadas.splice(i, 1);
-    setTimeout(() => { if (location.href === c.href && history.state && history.state.n20c) history.back(); }, 0);
+    /* só recua se a entrada do histórico ainda for desta janela: se entretanto abriu outra (ex.: o login), não a fecha */
+    setTimeout(() => { if (location.href === c.href && history.state && history.state.n20c === c.id) history.back(); }, 0);
   }
   addEventListener("popstate", () => {
     const c = camadas.pop(); if (!c) return;
@@ -4577,6 +4579,20 @@
   /* ============================================================
      EVENTOS
      ============================================================ */
+  /* depois de entrar ou criar conta a partir de «Comprar»: segue logo para o pagamento, a não ser que já tenha esse plano */
+  const pagoTudo = () => { const p = CONTA.perfil; return !!p && (p.plano === "completo" || (p.plano === "mensal" && !!p.completo_ate && Date.parse(p.completo_ate) > Date.now())); };
+  function seguirCompra(pend) {
+    ssSet("n20:pos-compra", ""); ssSet("n20:pos-login", ""); ssSet("n20:pos-mes", "");
+    const modC = pend && pend.mod ? MODS.find((m) => m.id === pend.mod && m.link) : null;
+    if (pagoTudo() || (modC && modAtivo(modC.id))) {
+      toast(`<span class="tl">${lince()}</span><div><b>Já tens este plano ativo</b><span>Não precisas de pagar outra vez. Bom estudo!</span></div>`, 5000);
+      route(); return;
+    }
+    const lk = modC ? modC.link : pend && pend.mes && C.PAYMENT_LINK_MES ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
+    if (!lk) { route(); return; }
+    const pc = parceiroAtivo(); AOVIVO.checkout(pc ? pc.codigo : "");
+    location.href = payHref(lk, !!modC);
+  }
   document.addEventListener("click", (ev) => {
     /* link para a página onde já estás (ex.: «Desbloquear» com #precos já na barra): o browser não muda nada, por isso vamos lá à mão */
     const mesma = ev.target.closest('a[href^="#"]');
@@ -4589,7 +4605,13 @@
       const lk = modC ? modC.link : buy.hasAttribute("data-mes") ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
       if (modC) GC.event("comprar-parte-clique", { parte: modC.id });
       if (buy.hasAttribute("data-mes")) GC.event("comprar-mensal-clique");
-      if (CONTA.on && !CONTA.user) { ev.preventDefault(); closeModal(); if (buy.hasAttribute("data-mes")) ssSet("n20:pos-mes", "1"); openLogin("comprar", () => { AOVIVO.checkout(cod()); location.href = payHref(lk, !!modC); }); return; }
+      if (CONTA.on && !CONTA.user) {
+        ev.preventDefault();
+        const pend = { mes: buy.hasAttribute("data-mes"), mod: modC ? modC.id : "" };
+        ssSet("n20:pos-compra", JSON.stringify(pend)); if (pend.mes) ssSet("n20:pos-mes", "1");
+        openLogin("comprar", () => seguirCompra(pend));
+        return;
+      }
       buy.href = payHref(lk, !!modC);
       AOVIVO.checkout(cod());
     }
@@ -4979,10 +5001,11 @@
     window.__n20cont = html;
   }).catch(() => {});
   CONTA.arranque().then(() => {
+    const pend = ssGet("n20:pos-compra");
+    if (pend && CONTA.user) { ssSet("n20:google-ok", ""); let o = {}; try { o = JSON.parse(pend); } catch (e) { /* segue */ } seguirCompra(o); return; }
     const ok = CONTA.voltouGoogle === true || ssGet("n20:google-ok") === "1";
     if (ok) {
       ssSet("n20:google-ok", "");
-      if (ssGet("n20:pos-login") === "comprar" && C.PAYMENT_LINK && !unlocked()) { ssSet("n20:pos-login", ""); const mes = ssGet("n20:pos-mes") === "1" && C.PAYMENT_LINK_MES; ssSet("n20:pos-mes", ""); location.href = payHref(mes ? C.PAYMENT_LINK_MES : ""); return; }
       if (!ssGet("n20:conv-msg")) toast(`<span class="tl">${lince()}</span><div><b>Sessão iniciada</b><span>O teu progresso fica guardado na conta.</span></div>`, 5000);
     } else if (CONTA.voltouGoogle === "erro") toast(`<span class="tl">${lince()}</span><div><b>Não foi possível entrar com a Google</b><span>Tenta outra vez ou usa o código por email.</span></div>`);
   }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); topoSet(); leadPop(); });
