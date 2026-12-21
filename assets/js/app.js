@@ -589,6 +589,28 @@
   const diasExame = () => (exameDate && !isNaN(exameDate)) ? Math.max(0, Math.ceil((exameDate - Date.now()) / 864e5)) : 0;
   const dataEstimada = C.EXAME_DATA_OFICIAL ? "" : " (data estimada)";
   const precoNum = parseFloat(String(C.PRECO).replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+  /* comparação verdadeira: quanto custaria o Mensal até ao exame (nunca um preço inventado) */
+  const numPreco = (t) => parseFloat(String(t || "").replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+  function mesAteExame() {
+    const d = diasExame(), m = numPreco(C.PRECO_MES);
+    if (!C.PAYMENT_LINK_MES || !d || !m) return "";
+    const meses = Math.max(1, Math.ceil(d / 30.4)), tot = meses * m;
+    return tot > precoNum ? { meses, tot: tot.toFixed(2).replace(".", ",") + " €" } : "";
+  }
+  const riscoHTML = (cls) => { const r = mesAteExame(); if (!r) return ""; const poupa = (numPreco(r.tot) - precoNum).toFixed(2).replace(".", ",") + " €"; return `<span class="risco ${cls}"><span class="rs-l"><s>${r.tot}</s><i>Poupas ${poupa}</i></span><small>é o que pagavas no Mensal até ao exame (${r.meses} ${r.meses === 1 ? "mês" : "meses"})</small></span>`; };
+  /* frases de venda: verdadeiras, para quem ainda não comprou */
+  const FRASES_VENDA = () => [
+    "Experimenta uma vez e vê a mudança na tua nota!",
+    G ? `Não tens nada a perder: se não gostares, tens ${G} dias para pedir o dinheiro de volta.` : "Não tens nada a perder: começa hoje e vê a diferença.",
+    "O teu eu de junho vai agradecer-te por começares hoje.",
+    "Um 20 no exame começa com um clique.",
+    `Os exames dos últimos anos, resolvidos item a item. Só falta abrires.`,
+    "Quem treina um bocadinho todos os dias chega ao exame sem medo.",
+    "Começa hoje: o exame não espera por ninguém."
+  ];
+  let fvN = Math.floor(Math.random() * 7);
+  const fraseVenda = () => { const L = FRASES_VENDA(); return L[(fvN++) % L.length]; };
+  const fvHTML = (cls = "") => unlocked() ? "" : `<span class="fv ${cls}">${icFill("bolt")}${esc(fraseVenda())}</span>`;
   function porDia() {
     const d = diasExame();
     if (!d || !precoNum) return "";
@@ -819,11 +841,13 @@
       <div class="pw-stats"><div><b>${st.xp}</b><span>XP</span></div><div><b>${s}</b><span>dias seguidos</span></div><div><b>${certas}</b><span>respostas certas</span></div></div>
       ${s > 0 ? `<p class="pw-loss">${icFill("flame")} Não percas a tua sequência de ${s} ${s === 1 ? "dia" : "dias"}.</p>` : ""}
       <ul class="pw-list"><li>Todos os ${TOPICS.length} tópicos e ${nExercicios} exercícios</li><li>${REAL.length} exames nacionais resolvidos (${anosTxt}) e ${SIMS.length} simulados</li><li>Exame Previsto 2027 e previsão completa dos tópicos</li><li>Explicador e correção com IA, sem os limites do plano grátis</li></ul>
+      <p class="pw-fv">${esc(fraseVenda())}</p>
       ${saidaHTML()}${parcAvisoHTML()}
       <div class="pw-opts${C.PAYMENT_LINK_MES ? "" : " so1"}">
-        <div class="pw-opt main"><span class="pw-tag">Melhor opção</span><b>Completo</b><span class="pw-pr">${esc(C.PRECO)}</span><small>pagamento único<br>acesso até ao exame</small>${pay}</div>
+        <div class="pw-opt main"><span class="pw-tag">Melhor opção</span><b>Completo</b>${riscoHTML("pw-risco")}<span class="pw-pr pr-hot">${esc(C.PRECO)}</span><small>pagamento único<br>acesso até ao exame</small>${pay}</div>
         ${C.PAYMENT_LINK_MES ? `<div class="pw-opt"><span class="pw-tag lt">Flexível</span><b>Mensal</b><span class="pw-pr">${esc(C.PRECO_MES || "4,99 €")}<em>/mês</em></span><small>renova todos os meses<br>cancelas quando quiseres</small><a class="btn btn-ghost" href="${esc(payHref(C.PAYMENT_LINK_MES))}" rel="noopener" data-buy data-mes>Subscrever</a></div>` : ""}
       </div>
+      <p class="pw-ancora">Uma hora de explicação custa 15 a 20 €. A Nota20 inteira, até ao exame, custa ${esc(C.PRECO)}.</p>
       ${pwPartesHTML(reason)}
       ${testeDisp() ? `<button class="pw-teste" type="button" data-act="teste">${icFill("bolt")}<span>Ainda não sabes? <b>Experimenta tudo 7 dias grátis</b>, sem cartão.</span></button>` : ""}
       <p class="small muted buy-terms">${G ? `Garantia de ${G} dias no pagamento único. ` : ""}Ao comprar, aceitas os <a href="#termos" data-act="modal-close">Termos e condições</a>.</p>
@@ -968,7 +992,7 @@
   }
   function priceLine() {
     const pd = porDia();
-    return `<div class="pw-price">${promoOn() ? `<span><b>${esc(C.PRECO)}</b> até ao fim do lançamento (depois ${esc(C.PRECO_DEPOIS)}) · acaba em <b data-cd>${cdText()}</b></span>` : `<span><b>${esc(C.PRECO)}</b> · pagamento único</span>`}${pd ? `<span class="small">Menos de ${pd} por dia até ao exame.</span>` : ""}<span class="small ancora">Uma explicação custa 15 a 20 € por hora. A Nota20 inteira, até ao exame, custa ${esc(C.PRECO)}.</span></div>${parcAvisoHTML()}`;
+    return `<div class="pw-price">${promoOn() ? `<span><b>${esc(C.PRECO)}</b> até ao fim do lançamento (depois ${esc(C.PRECO_DEPOIS)}) · acaba em <b data-cd>${cdText()}</b></span>` : `<span><b>${esc(C.PRECO)}</b> · pagamento único</span>`}${pd ? `<span class="small">Menos de ${pd} por dia até ao exame.</span>` : ""}<span class="small ancora">Uma explicação custa 15 a 20 € por hora. A Nota20 inteira, até ao exame, custa ${esc(C.PRECO)}.</span><span class="small fv-cta">${esc(fraseVenda())}</span></div>${parcAvisoHTML()}`;
   }
 
   /* ---------- incentivos: faixa de lançamento e aviso de embalo ---------- */
@@ -1575,7 +1599,7 @@
           ${ok("Renova sozinho todos os meses")}
           ${ok("Cancelas a qualquer momento, sem fidelização")}
         </ul>
-        <p class="ancora-plan">Até ao exame, o pagamento único fica mais barato.</p>
+        <p class="ancora-plan">Um mês inteiro custa menos do que meia hora de explicação. Até ao exame, o pagamento único fica mais barato.</p>
       </div>` : "";
     return `<div class="plans${C.PAYMENT_LINK_MES ? " tres" : ""}">
       <div class="plan plan-free rv">
@@ -1596,10 +1620,12 @@
       <div class="plan main rv">
         <span class="flag">Melhor opção · preço de lançamento</span>
         <div class="plan-head"><h3>Completo</h3><p class="plan-sub">Tudo até ao exame, de uma vez</p></div>
-        <div class="price">${esc(C.PRECO)}<small>pagamento único · depois ${esc(C.PRECO_DEPOIS)}</small></div>
+        ${riscoHTML("plan-risco")}
+        <div class="price pr-hot">${esc(C.PRECO)}<small>pagamento único · depois ${esc(C.PRECO_DEPOIS)}</small></div>
         <div class="plan-cta">${pay}</div>
         ${saidaHTML()}
         ${promoOn() ? `<div class="cd-box">${ic("timer")}<span>O preço de lançamento acaba em <b data-cd>${cdText()}</b></span></div>` : ""}
+        ${fvHTML("fv-plan")}
         ${porDia() ? `<p class="per-day">${icFill("bolt")} Menos de ${porDia()} por dia até ao exame</p>` : ""}
         <ul>
           ${ok(`Todos os ${TOPICS.length} tópicos e ${nExercicios} exercícios`)}
@@ -1910,7 +1936,7 @@
     }[onde] || ["Desbloqueia o plano Completo", ""];
     const t = testeDisp();
     return `<div class="upsell up2 rv"><span class="tile bg-yellow">${icFill("crown")}</span>
-      <div><b>${txt[0]}</b><span>${txt[1]}</span><span class="up-p"><b>${esc(C.PRECO)}</b> até ao exame${C.PAYMENT_LINK_MES ? ` · ou <b>${esc(C.PRECO_MES || "4,99 €")}</b>/mês` : ""}${parteMin() ? ` · ou só uma parte desde <b>${esc(parteMin())}</b>/mês` : ""}</span></div>
+      <div><b>${txt[0]}</b><span>${txt[1]}</span>${fvHTML()}<span class="up-p"><b>${esc(C.PRECO)}</b> até ao exame${C.PAYMENT_LINK_MES ? ` · ou <b>${esc(C.PRECO_MES || "4,99 €")}</b>/mês` : ""}${parteMin() ? ` · ou só uma parte desde <b>${esc(parteMin())}</b>/mês` : ""}</span></div>
       <div class="up-btns">${t ? `<button class="btn btn-yellow btn-sm" type="button" data-act="teste">${icFill("bolt")} 7 dias grátis</button>` : ""}<a class="btn ${t ? "btn-ghost" : "btn-primary"} btn-sm" href="#precos" data-up="${onde}">Ver planos ${ic("arrow")}</a></div></div>`;
   }
 
@@ -2017,7 +2043,7 @@
     const full = canOpen(t);
     const done = st.studied.has(t.id);
     pwParte = modDe(t);
-    const lockCard = (txt) => `<div class="lock-card rv"><span class="lk">${ic("lock")}</span><div><b>${txt}</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug(modDe(t), `Ou só a ${esc((modInfo(modDe(t)) || {}).nome || "")}`)}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear</button></div>`;
+    const lockCard = (txt) => `<div class="lock-card rv"><span class="lk">${ic("lock")}</span><div><b>${txt}</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug(modDe(t), `Ou só a ${esc((modInfo(modDe(t)) || {}).nome || "")}`)}${fvHTML()}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="topico">Desbloquear</button></div>`;
     const resumo = full ? t.resumo : amostraResumo(t.resumo);
     const pontos = full ? t.pontos : t.pontos.slice(0, 1);
     const tipoTxt = { mc: "Escolha múltipla", multi: "Seleção", completar: "Completamento", aberta: "Resposta restrita", texto: "Resposta extensa" };
@@ -2144,7 +2170,7 @@
     const keys = [];
     app.innerHTML = `<div class="wrap" style="padding-bottom:60px">${head}
       ${e.grupos.map((g, gi) => (gi > 0 && !temMod("exames")) ? `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
-        <div class="lock-card"><span class="lk">${ic("lock")}</span><div><b>${g.partes.reduce((n, p) => n + p.itens.length, 0)} itens resolvidos e explicados</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug("exames", "Ou só os Exames")}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="exame">Desbloquear</button></div></section>` : `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
+        <div class="lock-card"><span class="lk">${ic("lock")}</span><div><b>${g.partes.reduce((n, p) => n + p.itens.length, 0)} itens resolvidos e explicados</b><span>Continua no plano Completo${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug("exames", "Ou só os Exames")}${fvHTML()}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="exame">Desbloquear</button></div></section>` : `<section class="group-sec g-${gk[gi]}" id="gs-${e.id}-${gi}"><h2><span class="gi">${ic(GRUPOS[gk[gi]].icon)}</span>${esc(g.nome)}</h2>
         ${g.partes.map((p, pi) => `<h3 class="part-title">${esc(p.nome)}</h3>
           ${p.intro ? `<p class="muted" style="font-weight:600">${esc(p.intro)}</p>` : ""}
           ${p.texto ? `<div class="textbox">${p.texto}</div>` : ""}
@@ -2192,7 +2218,7 @@
 
       <div class="block-title" style="margin-top:34px"><span class="n">1</span><h2>A nossa aposta para 2027</h2></div>
       <div class="preds">${cards}</div>
-      ${full ? "" : `<div class="lock-card rv" style="margin-top:16px"><span class="lk">${ic("lock")}</span><div><b>Mais ${H.previsao.length - FREE_PREV} tópicos ordenados, com o motivo de cada um</b><span>E o Exame Previsto 2027, com todos os itens resolvidos${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug("exames", "Ou só os Exames")}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="provaveis">Desbloquear</button></div>`}
+      ${full ? "" : `<div class="lock-card rv" style="margin-top:16px"><span class="lk">${ic("lock")}</span><div><b>Mais ${H.previsao.length - FREE_PREV} tópicos ordenados, com o motivo de cada um</b><span>E o Exame Previsto 2027, com todos os itens resolvidos${G ? ` · garantia de ${G} dias` : ""}.</span>${parteSug("exames", "Ou só os Exames")}${fvHTML()}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="provaveis">Desbloquear</button></div>`}
 
       ${PREV ? `<a class="prev-card rv" href="#e-${PREV.id}" style="margin-top:30px">
         <span class="flag">${icFill("flame")} Feito com esta previsão</span>
@@ -3383,7 +3409,7 @@
       <div class="page-head"><span class="eyebrow">${ic("layers", 'width="18" height="18"')} Revisão</span><h1>Cábula de revisão</h1>
         <p>Os pontos-chave de todos os tópicos, numa só página. Imprime ou guarda em PDF para rever nas últimas semanas.</p>
         <div class="row no-print"><button class="btn btn-primary" type="button" data-act="print">${ic("print")} Imprimir ou guardar PDF</button></div></div>
-      ${unlocked() ? "" : `<div class="lock-card rv no-print"><span class="lk">${ic("lock")}</span><div><b>A cábula completa tem ${TOPICS.length} tópicos</b><span>No plano grátis vês os tópicos grátis${G ? ` · garantia de ${G} dias` : ""}.</span></div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="cabula">Desbloquear</button></div>`}
+      ${unlocked() ? "" : `<div class="lock-card rv no-print"><span class="lk">${ic("lock")}</span><div><b>A cábula completa tem ${TOPICS.length} tópicos</b><span>No plano grátis vês os tópicos grátis${G ? ` · garantia de ${G} dias` : ""}.</span>${fvHTML()}</div><button class="btn btn-primary btn-sm btn-shine" type="button" data-act="paywall" data-r="cabula">Desbloquear</button></div>`}
       ${["I", "II", "III"].map((g) => `<section class="cab-group"><h2>${GRUPOS[g].nome} · ${GRUPOS[g].desc}</h2><div class="cab-grid">${TOPICS.filter((t) => t.grupo === g).map((t) => canOpen(t)
         ? `<div class="cab-card g-${g}"><h3><a href="#t-${t.id}">${esc(t.titulo)}</a></h3><ul>${t.pontos.map((p) => `<li>${p}</li>`).join("")}</ul></div>`
         : `<div class="cab-card g-${g} locked no-print"><h3>${esc(t.titulo)}</h3><ul><li>${t.pontos[0] || ""}</li>${t.pontos.slice(1, 3).map(() => `<li class="blurred" aria-hidden="true">Ponto-chave do plano Completo.</li>`).join("")}</ul></div>`).join("")}</div></section>`).join("")}

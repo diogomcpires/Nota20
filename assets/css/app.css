@@ -2838,6 +2838,29 @@ html { overflow-x: clip; }
 .pw-opt.main { border: 2px solid var(--blue); background: linear-gradient(180deg, #f3f7ff, var(--surface)); }
 .pw-opt b { font-family: var(--f-display); font-size: 1.02rem; }
 .pw-opt .pw-pr { font-family: var(--f-display); font-weight: 700; font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pw-opt .pw-depois { display: block; font-size: .74rem; font-weight: 800; color: var(--mint-d); margin: 2px 0 4px; }
+.risco { display: block; margin: 4px 0 2px; }
+.risco .rs-l { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.risco s { font-family: var(--f-display); font-weight: 700; font-size: 1.45rem; color: #8a94a8; text-decoration: line-through; text-decoration-color: #e5484d; text-decoration-thickness: 3px; font-variant-numeric: tabular-nums; }
+.risco i { font-style: normal; font-size: .74rem; font-weight: 900; color: #fff; background: #e5484d; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+.risco small { display: block; font-size: .74rem; font-weight: 700; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+.plan-risco s { font-size: 1.9rem; }
+.plan-risco i { font-size: .82rem; }
+.plan-risco { margin: 10px 0 2px; }
+.pr-hot { background: linear-gradient(100deg, #1f5cff, #7b3dff 55%, #ff3d8a); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+.pw-opt .pw-pr.pr-hot { font-size: 2.15rem; }
+.plans .plan.main .price.pr-hot { font-size: 3.6rem; }
+.plans .plan.main .price.pr-hot small { -webkit-text-fill-color: var(--muted); color: var(--muted); }
+[data-theme="dark"] .pr-hot { background-image: linear-gradient(100deg, #7fb0ff, #b79bff 55%, #ff8ab8); }
+[data-theme="dark"] .risco s { color: #9aa3bd; }
+.fv { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: .86rem; font-weight: 800; color: var(--blue, #1f5cff); line-height: 1.3; }
+.fv svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--yellow-d, #e0a100); }
+.fv-plan { margin: 2px 0 0; font-size: .95rem; }
+.pw-fv { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: linear-gradient(100deg, rgba(31,92,255,.09), rgba(255,61,138,.09)); text-align: center; font-weight: 900; font-size: .98rem; }
+.fv-cta { display: block; margin-top: 6px; font-weight: 900; }
+[data-theme="dark"] .fv { color: #8fb6ff; }
+.pw-ancora { margin: 10px 0 4px; text-align: center; font-size: .86rem; font-weight: 700; color: var(--muted); }
+[data-theme="dark"] .pw-opt .pw-depois { color: #4fdba3; }
 .pw-opt .pw-pr em { font-style: normal; font-size: .9rem; color: var(--muted); font-weight: 700; }
 .pw-opt small { color: var(--muted); font-weight: 600; font-size: .8rem; line-height: 1.35; min-height: 2.7em; }
 .pw-opt .btn { margin-top: 8px; width: 100%; justify-content: center; padding-top: 10px; padding-bottom: 10px; }
