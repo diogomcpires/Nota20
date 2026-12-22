@@ -86,6 +86,7 @@ window.N20_CONFIG = {
   /* IA no site (explicador e correção) pela função "ia" do Supabase, só para quem tem conta.
      Liga (true) depois de pores a chave ANTHROPIC_API_KEY nos segredos das Edge Functions. */
   IA_CONTA: true,
+  IA_FOTO: true, /* foto da resposta (modo «foto» da função ia) */
 
   /* Entrar com Google. Põe true só depois de criares o cliente OAuth na Google Cloud
      e de ativares o fornecedor Google no Supabase (Authentication > Sign In / Providers). */

@@ -82,8 +82,10 @@
       throw { code: "not_granted", message: "IA indisponível" };
     },
 
-    /** Pede um objeto JSON (correções). */
+    /** Pede um objeto JSON (correções). prompt: texto ou lista de textos (uma mensagem por item). */
     async json(prompt) {
+      const partes = Array.isArray(prompt) ? prompt : [prompt];
+      prompt = partes.join("\n\n");
       const s = await getSample();
       if (s) {
         try {
@@ -94,7 +96,7 @@
         const r = await s(prompt, { modelTier: "default", cache: false });
         return extrairJSON(r.text);
       }
-      if (viaConta()) return extrairJSON(await transporte("correcao", [{ role: "user", content: prompt }]));
+      if (viaConta()) return extrairJSON(await transporte("correcao", partes.map((content) => ({ role: "user", content }))));
       if (C.AI_ENDPOINT) {
         const t = await viaEndpoint("correcao", [{ role: "user", content: prompt }]);
         return extrairJSON(t);
