@@ -147,6 +147,11 @@
       if (!error) ultima = new Date();
     }
     function agendar(k) { if (!user || NAO_SINC.has(k)) return; clearTimeout(timer); timer = setTimeout(() => enviar().catch(() => {}), 4000); }
+    let creditos = { explicador: 0, correcao: 0 };
+    async function lerCreditos() {
+      if (!user) return;
+      try { const { data } = await sb.from("ia_creditos").select("explicador,correcao").eq("user_id", user.id).maybeSingle(); creditos = { explicador: (data && data.explicador) || 0, correcao: (data && data.correcao) || 0 }; } catch (e) { /* fica o que havia */ }
+    }
     async function perfilEPlano() {
       const { data } = await sb.from("perfis").select("plano,email,completo_ate,teste_usado").eq("id", user.id).maybeSingle();
       perfil = data || null;
@@ -157,6 +162,7 @@
       store.set("convAte", convAte);
       if ((perfil.plano === "completo" || conv || mensal) && !st.unlocked) { st.unlocked = true; store.set("unlocked", true); store.set("unlockedConta", true); }
       if (perfil.plano !== "completo" && !conv && !mensal) retirarAcessoConta(); /* reembolso, plano grátis ou fim do convite */
+      await lerCreditos();
       if (MODS.length) {
         const { data: ms } = await sb.from("modulos_acesso").select("modulo,ate").eq("user_id", user.id);
         modAte = {};
@@ -272,6 +278,7 @@
     async function ia(mode, messages) {
       await cliente();
       const { data, error } = await sb.functions.invoke("ia", { body: { mode, messages } });
+      if (creditos.explicador || creditos.correcao) lerCreditos();
       if (error) {
         let code = "indisponivel", lim = null;
         try { const j = await error.context.json(); code = j.error || code; lim = j.limite || null; } catch (e) { /* sem corpo */ }
@@ -282,6 +289,7 @@
     async function foto(image) {
       await cliente();
       const { data, error } = await sb.functions.invoke("ia", { body: { mode: "foto", image } });
+      lerCreditos();
       if (error) { let code = "indisponivel"; try { code = (await error.context.json()).error || code; } catch (e) { /* sem corpo */ } throw { code }; }
       return (data && data.text) || "";
     }
@@ -314,7 +322,7 @@
     }
     async function rankSair() { if (!user) return; await cliente(); await sb.from("ranking_semana").delete().eq("user_id", user.id); }
     window.addEventListener("pagehide", () => { if (user) enviar().catch(() => {}); });
-    return { on, ia, foto, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar,
+    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar,
       get voltouGoogle() { return voltouGoogle; },
       get user() { return user; }, get perfil() { return perfil; }, get ultima() { return ultima; } };
   })();
@@ -342,16 +350,24 @@
       return u.toString();
     } catch (e) { return C.PACK_LINK; }
   }
+  function openPackFoto(diario) {
+    GC.event("pack-oferta-foto");
+    const pr = esc(C.PACK_PRECO || "4,99 €");
+    openModal(`<div class="pw-head">${lince()}<div><h3>Queres continuar a usar fotos?</h3><p class="muted" style="margin:6px 0 0;font-weight:600">${diario ? "Já usaste as 10 fotos de hoje. Amanhã há mais, ou continuas já com um pack." : "Já usaste a tua foto de oferta. Com um pack, continuas já."}</p></div></div>
+      <div class="card pk-foto"><b>Pack de IA · ${pr}</b><ul><li>${ic("check")}<span><b>20 fotos ou correções</b>, como quiseres: cada foto usa uma</span></li><li>${ic("check")}<span><b>+100 perguntas</b> ao Lince</span></li><li>${ic("check")}<span>Pagas uma vez e não tem prazo</span></li></ul></div>
+      <div class="row"><a class="btn btn-primary btn-shine" href="${esc(packHref())}" rel="noopener" data-pack>Comprar pack · ${pr}</a><button class="btn btn-ghost" type="button" data-act="modal-close">Agora não, escrevo</button></div>
+      <p class="small muted" style="margin:10px 0 0;font-weight:600">A correção que pedires depois da foto é contada à parte.</p>`);
+  }
   function openPack(tipo, lim) {
     GC.event("pack-oferta");
     openModal(`<div class="pw-head">${lince()}<div><h3>Queres continuar hoje?</h3><p class="muted" style="margin:6px 0 0;font-weight:600">Usaste ${tipo === "correcao" ? `as ${lim || ""} correções` : `as ${lim || ""} perguntas`} de hoje. Amanhã o limite volta a zero, ou continuas já com um pack de IA.</p></div></div>
-      <div class="card" style="margin:14px 0"><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b><p class="muted" style="margin:6px 0 0;font-weight:600">+100 perguntas ao explicador e +20 correções, sem prazo. Podes escolher mais do que um pack no pagamento.</p></div>
+      <div class="card" style="margin:14px 0"><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b><p class="muted" style="margin:6px 0 0;font-weight:600">+100 perguntas ao explicador e +20 correções ou fotos, sem prazo. Podes escolher mais do que um pack no pagamento.</p></div>
       <a class="btn btn-primary btn-shine" href="${esc(packHref())}" rel="noopener" data-pack>Comprar pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</a>`);
   }
   /* bloco «IA da Nota20» com atalhos e o pack de IA (início, Estudar, Dúvidas, Preços) */
   function packLinha(cls = "") {
     if (!C.PACK_LINK || !unlocked()) return "";
-    return `<a class="pack-line ${cls}" href="${esc(packHref())}" rel="noopener" data-pack>${ic("bolt")}<span><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b> +100 perguntas e +20 correções, sem prazo</span><span class="pl-btn">Comprar ${ic("arrow")}</span></a>`;
+    return `<a class="pack-line ${cls}" href="${esc(packHref())}" rel="noopener" data-pack>${ic("bolt")}<span><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b> +100 perguntas e +20 correções ou fotos, sem prazo</span><span class="pl-btn">Comprar ${ic("arrow")}</span></a>`;
   }
   /* convite ao pack de IA depois de usar a IA: no máximo 1 vez por dia, só a quem já tem o plano Completo
      (no plano grátis, o limite leva ao ecrã do plano Completo) */
@@ -363,7 +379,7 @@
     if (store.get("packNudge", "") === today()) return;
     store.set("packNudge", today());
     GC.event("pack-nudge-" + tipo);
-    setTimeout(() => toast(`<span class="tl">${lince()}</span><div><b>${tipo === "correcao" ? "Gostaste da correção?" : "A IA está a ajudar-te?"}</b><span>Com o pack de IA tens +100 perguntas e +20 correções, sem prazo, por ${esc(C.PACK_PRECO || "4,99 €")}.</span><a class="btn btn-yellow btn-sm" href="${esc(packHref())}" rel="noopener" data-pack style="margin-top:8px">Ver pack de IA ${ic("arrow")}</a></div>`, 12000), 1200);
+    setTimeout(() => toast(`<span class="tl">${lince()}</span><div><b>${tipo === "correcao" ? "Gostaste da correção?" : "A IA está a ajudar-te?"}</b><span>Com o pack de IA tens +100 perguntas e +20 correções ou fotos, sem prazo, por ${esc(C.PACK_PRECO || "4,99 €")}.</span><a class="btn btn-yellow btn-sm" href="${esc(packHref())}" rel="noopener" data-pack style="margin-top:8px">Ver pack de IA ${ic("arrow")}</a></div>`, 12000), 1200);
   }
   function iaBand(onde) {
     return `<div class="ia-band rv" data-onde="${onde}">
@@ -799,7 +815,7 @@
   /* ---------- plano grátis: limites e ecrã de desbloqueio ---------- */
   const USE_KEY = { exercicios: "ex", explicador: "chat", correcao: "fix" };
   const left = (kind) => Math.max(0, LIM[kind] - used[USE_KEY[kind]]);
-  const canUse = (kind) => unlocked() || (kind === "correcao" && modAtivo("escrita")) || algumMod() || left(kind) > 0; /* com uma parte, o servidor aplica o limite diário */
+  const canUse = (kind) => unlocked() || (kind === "correcao" && modAtivo("escrita")) || algumMod() || left(kind) > 0 || CONTA.creditos(kind) > 0; /* com uma parte, o servidor aplica o limite diário */
   function consume(kind) { if (unlocked()) return; used[USE_KEY[kind]] += 1; store.set("used", used); refreshMeters(); }
   const FREE_IDS = new Set(TOPICS.filter((t) => t.free).map((t) => t.id));
   const isFreeKey = (key) => { const m = /^t-(.+)-\d+$/.exec(key || ""); return !!(m && (FREE_IDS.has(m[1]) || isExtra(m[1]) || modAtivo(modDe(TOPICS.find((t) => t.id === m[1]))))); };
@@ -1352,9 +1368,9 @@
       haptic("ok"); GC.event("foto-lida");
     } catch (e) {
       const c = e && e.code;
-      if (c === "plus") { slot.innerHTML = ""; abrirPlus("foto"); }
+      if (c === "plus" || c === "limite") { slot.innerHTML = ""; if (C.PACK_LINK) openPackFoto(c === "limite"); else abrirPlus("foto"); }
       else if (c === "login") { slot.innerHTML = ""; openLogin("ia"); }
-      else slot.innerHTML = `<div class="fb info">${c === "sem_texto" ? "Não consegui ler texto nesta fotografia. Tenta com mais luz, a folha direita e a ocupar o ecrã todo. Esta tentativa não contou." : c === "limite" ? "Já leste muitas fotografias hoje. Amanhã há mais." : c === "formato" ? "Não consegui abrir esta imagem. Tenta com uma fotografia em JPG ou PNG." : c === "rate_limited" ? "Muitos pedidos seguidos. Tenta dentro de um minuto." : "Não foi possível ler a fotografia agora. Tenta de novo ou escreve a resposta."}</div>`;
+      else slot.innerHTML = `<div class="fb info">${c === "sem_texto" ? "Não consegui ler texto nesta fotografia. Tenta com mais luz, a folha direita e a ocupar o ecrã todo. Esta tentativa não contou." : c === "ilegiveis" ? "Hoje já houve muitas fotografias que não consegui ler. Tenta amanhã com mais luz, ou escreve a resposta." : c === "formato" ? "Não consegui abrir esta imagem. Tenta com uma fotografia em JPG ou PNG." : c === "rate_limited" ? "Muitos pedidos seguidos. Tenta dentro de um minuto." : "Não foi possível ler a fotografia agora. Tenta de novo ou escreve a resposta."}</div>`;
     } finally { lb.classList.remove("a-ler"); }
   }
   async function aiFix(el, key) {

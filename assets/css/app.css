@@ -4087,3 +4087,4 @@ body:has(.lead-pop) .promo-bar, body:has(.lead-pop) #ia-fab { visibility: hidden
 @media (max-width: 700px) { .sm-res { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .foto-im i, .sm-g i::after { animation: none; } }
 @media (max-width: 560px) { .foto-l { align-items: flex-start; gap: 10px; padding: 10px; } .foto-im { width: 52px; height: 52px; } .foto-l div span { font-size: .86rem; line-height: 1.4; } }
+.pk-foto { margin: 14px 0; } .pk-foto ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; } .pk-foto li { display: flex; gap: 8px; font-weight: 600; } .pk-foto li svg { width: 18px; height: 18px; flex: none; margin-top: 3px; color: var(--mint); }
