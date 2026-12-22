@@ -14,7 +14,7 @@ window.N20_CONFIG = {
   /* Preços (pagamento único). Se anunciares um preço de lançamento,
      sobe mesmo o preço na data indicada. */
   PRECO: "19,99 €",
-  PRECO_DEPOIS: "29,99 €",
+  PRECO_DEPOIS: "24,99 €",
   PROMO_ATE: "31 de dezembro de 2026",
   /* Fim do preço de lançamento (contagem decrescente). Vazio = sem contagem.
      Quando passar, a faixa desaparece: atualiza PRECO para o preço normal. */
