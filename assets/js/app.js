@@ -253,9 +253,12 @@
     /* depois do Stripe: o webhook pode chegar uns segundos depois do regresso */
     async function verificarPagamento(tentativas = 10) {
       if (!user) return false;
+      let antes = {}; try { antes = JSON.parse(sessionStorage.getItem("n20:partes-antes") || "{}"); } catch (e) { /* segue */ }
       for (let i = 0; i < tentativas; i++) {
         try { await perfilEPlano(); } catch (e) { /* tenta outra vez */ }
-        if (perfil && perfil.plano === "completo") return true;
+        if (pagoTudo()) return "tudo";
+        const nova = MODS.find((m) => modAtivo(m.id) && Date.parse(modAte[m.id]) > (antes[m.id] || 0));
+        if (nova) return nova.nome;
         await new Promise((r) => setTimeout(r, 3000));
       }
       return false;
@@ -488,11 +491,13 @@
     q.delete("pago");
     history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
     GC.event("pagamento-regresso");
-    if (unlocked()) { sucesso("Plano Completo ativo"); toast(`<span class="tl">${lince()}</span><div><b>Plano Completo ativo!</b><span>Obrigado pela confiança. Bom estudo!</span></div>`); return; }
+    if (pagoTudo()) { desbloqueio(); return; }
+    if (unlocked() && !CONTA.user) { sucesso("Plano Completo ativo"); return; }
     if (!CONTA.on || !CONTA.user) { openLogin("comprei"); return; }
-    openModal(`<h3>Pagamento recebido</h3><p class="muted" style="font-weight:600" id="pago-msg">A ativar o plano Completo na tua conta…</p>`);
+    openModal(`<h3>Pagamento recebido</h3><p class="muted" style="font-weight:600" id="pago-msg">A ativar o teu plano na conta…</p>`);
     const ok = await CONTA.verificarPagamento();
-    if (ok) { closeModal(); route(); toast(`<span class="tl">${lince()}</span><div><b>Plano Completo ativo!</b><span>Já tens acesso a tudo. Bom estudo!</span></div>`); GC.event("pagamento-ativo"); }
+    if (ok && ok !== "tudo") { closeModal(); route(); sucesso("Tudo pronto"); toast(`<span class="tl">${lince()}</span><div><b>${esc(ok)}: já está ativo!</b><span>Obrigado pela confiança. Bom estudo!</span></div>`); GC.event("pagamento-ativo"); }
+    else if (ok) { route(); desbloqueio(); GC.event("pagamento-ativo"); }
     else { const m = document.getElementById("pago-msg"); if (m) m.innerHTML = `Ainda não recebemos a confirmação. Se pagaste por Multibanco, o acesso abre sozinho quando o pagamento for confirmado (normalmente em poucas horas). Se pagaste com cartão ou MB WAY e isto não mudar em 5 minutos, recarrega a página ou escreve-nos.`; }
   }
 
@@ -600,15 +605,14 @@
   const riscoHTML = (cls) => { const r = mesAteExame(); if (!r) return ""; const poupa = (numPreco(r.tot) - precoNum).toFixed(2).replace(".", ",") + " €"; return `<span class="risco ${cls}"><span class="rs-l"><s>${r.tot}</s><i>Poupas ${poupa}</i></span><small>é o que pagavas no Mensal até ao exame (${r.meses} ${r.meses === 1 ? "mês" : "meses"})</small></span>`; };
   /* frases de venda: verdadeiras, para quem ainda não comprou */
   const FRASES_VENDA = () => [
-    "Experimenta uma vez e vê a mudança na tua nota!",
-    G ? `Não tens nada a perder: se não gostares, tens ${G} dias para pedir o dinheiro de volta.` : "Não tens nada a perder: começa hoje e vê a diferença.",
+    "Descobre em 2 minutos o que te falta para subir a nota.",
+    G ? `Não tens nada a perder: no pagamento único, tens ${G} dias para pedir o dinheiro de volta.` : "Começa hoje e vê a diferença.",
     "O teu eu de junho vai agradecer-te por começares hoje.",
-    "Um 20 no exame começa com um clique.",
-    `Os exames dos últimos anos, resolvidos item a item. Só falta abrires.`,
-    "Quem treina um bocadinho todos os dias chega ao exame sem medo.",
+    "Os exames dos últimos anos, resolvidos item a item. Só falta abrires.",
+    "Um bocadinho todos os dias vale mais do que uma direta na véspera.",
     "Começa hoje: o exame não espera por ninguém."
   ];
-  let fvN = Math.floor(Math.random() * 7);
+  let fvN = Math.floor(Math.random() * 6);
   const fraseVenda = () => { const L = FRASES_VENDA(); return L[(fvN++) % L.length]; };
   const fvHTML = (cls = "") => unlocked() ? "" : `<span class="fv ${cls}">${icFill("bolt")}${esc(fraseVenda())}</span>`;
   function porDia() {
@@ -771,6 +775,15 @@
     el.innerHTML = `<svg viewBox="0 0 120 120"><circle class="suc-c" cx="60" cy="60" r="52"/><path class="suc-v" d="M36 62 L53 78 L86 44"/></svg>${txt ? `<b>${esc(txt)}</b>` : ""}`;
     document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
   }
+  /* depois da compra: os cadeados abrem em sequência */
+  function desbloqueio() {
+    haptic("festa");
+    const L2 = [["book", `${TOPICS.length} tópicos completos`], ["pen", `${nExercicios} exercícios`], ["file", `${REAL.length} exames resolvidos`], ["flame", "Exame Previsto 2027"], ["timer", `${SIMS.length} simulados`], ["sparkle", "Lince: dúvidas e correções"]];
+    openModal(`<div class="dsb"><div class="dsb-l">${lince()}</div><h3>Está tudo aberto!</h3><p class="muted">Já tens acesso a tudo na tua conta. Obrigado pela confiança.</p>
+      <ul>${L2.map(([i, t], k) => `<li style="--i:${k}"><span class="dsb-c"><i>${ic("lock")}</i><i>${ic("check")}</i></span>${ic(i)}<b>${t}</b></li>`).join("")}</ul>
+      <a class="btn btn-primary" href="#plano" data-act="modal-close">Começar o meu plano ${ic("arrow")}</a></div>`);
+    if (!REDUCED) setTimeout(() => { const e = $(".dsb-l", modalRoot); if (e) { const [x, y] = centerOf(e); confetti(x, y, 40); } }, 1500);
+  }
   const centerOf = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
   /* ---------- IA: estado ---------- */
@@ -831,6 +844,7 @@
       previsto: ["O Exame Previsto 2027 é do plano Completo", "Um exame completo no formato oficial, feito com os temas mais prováveis, com todos os itens resolvidos e ligados à matéria."],
       embalo: ["Estás em grande!", `Acertaste 3 seguidas. No plano Completo tens ${nExercicios} exercícios, ${REAL.length} exames resolvidos e o Exame Previsto 2027 para continuares neste ritmo.`],
       simulado: ["Os simulados são do plano Completo", "Provas completas com tempo e nota final, como no dia do exame."],
+      diag: ["Desbloqueia os teus temas fracos", diagFracosTxt()],
       cabula: ["A cábula completa é do plano Completo", `Os pontos-chave dos ${TOPICS.length} tópicos numa só página, para imprimir e rever antes do exame.`]
     }[reason] || ["Desbloqueia o plano Completo", ""];
     const s = streak(), certas = Object.values(st.res).filter((r) => r.ok).length;
@@ -1171,6 +1185,7 @@
     el.classList.remove("good", "bad"); void el.offsetWidth;
     el.classList.add(ok ? "good" : "bad");
     haptic(ok ? "ok" : "erro");
+    { const fb = $(".fbwrap .fb", el); if (fb && !$(".lr", fb)) fb.insertAdjacentHTML("beforeend", `<span class="lr ${ok ? "lr-ok" : "lr-no"}" aria-hidden="true">${lince()}</span>`); }
     if (ok) { const [x, y] = centerOf(anchor || el); confetti(x, y); addXP(10, "ok:" + key, x, y - 20); }
     okRow = ok ? okRow + 1 : 0;
     if (okRow >= 3 && !unlocked() && !embaloShown) {
@@ -1312,6 +1327,8 @@
      ============================================================ */
   let currentView = "inicio";
   let timerInt = null;
+  const TAB_DE = { inicio: "inicio", precos: "inicio", estudar: "estudar", cabula: "estudar", treino: "treinar", exercicios: "treinar", desafio: "treinar", revisao: "treinar", erros: "treinar", diagnostico: "treinar", exames: "exames", simulado: "exames", provaveis: "exames" };
+  function tabSet(v) { const k = TAB_DE[v] || "mais"; $$(".tabbar [data-tab]").forEach((a) => { if (a.dataset.tab === k) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
   function setNav(v) { $$("[data-nav]").forEach((a) => { if (a.dataset.nav === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
 
 
@@ -1349,7 +1366,14 @@
   function route() {
     const vt = routedOnce && !REDUCED && typeof document.startViewTransition === "function" && !document.hidden;
     routedOnce = true;
-    if (vt) { try { document.startViewTransition(routeNow); return; } catch (e) { /* segue sem transição */ } }
+    if (vt) { try {
+      const m = /^#(t-[\w-]+)$/.exec(location.hash), lk = m && app.querySelector(`.topic-card a.tc-link[href="#${m[1]}"]`), cd = lk && lk.closest(".topic-card"), r = cd && cd.getBoundingClientRect();
+      const morf = !!r && r.bottom > 80 && r.top < innerHeight;
+      if (morf) cd.style.viewTransitionName = "topico";
+      const tr = document.startViewTransition(() => { routeNow(); const b = morf && app.querySelector(".banner"); if (b) b.style.viewTransitionName = "topico"; });
+      tr.ready.catch(() => {});
+      tr.finished.catch(() => {}).then(() => { const b = app.querySelector(".banner"); if (b) b.style.viewTransitionName = ""; });
+      return; } catch (e) { /* segue sem transição */ } }
     routeNow();
   }
   /* quem já usa a app (conta, progresso ou app instalada) abre logo em Estudar; visitantes novos veem a página inicial */
@@ -1377,6 +1401,7 @@
     if (h === "precos") saidaVer();
     setNav(h === "precos" ? "precos" : (navOf[currentView] || currentView));
     sideSet(h === "precos" ? "precos" : currentView);
+    tabSet(h === "precos" ? "precos" : currentView);
     fabSet(currentView);
     if (view.startsWith("m-")) renderMateria(view.slice(2));
     else if (view.startsWith("t-")) renderTopic(view.slice(2));
@@ -1430,7 +1455,7 @@
     const DEST = [
       ["pink", icFill("flame"), "Prováveis 2027", "#provaveis"],
       ["mint", ic("trophy"), "Em que curso entravas?", "#media"],
-      ["blue", ic("target"), "Diagnóstico de 2 min", "#diagnostico"],
+      ...(novo ? [] : [["blue", ic("target"), "Diagnóstico de 2 min", "#diagnostico"]]),
       ["yellow", icFill("bolt"), "Desafio do dia", "#desafio"],
       ["violet", ic("calendar"), "Testes da escola", "#testes"],
       ["coral", ic("timer"), "Simulado com tempo", "#simulado"]
@@ -1460,6 +1485,8 @@
       </div>
     </section>
 
+    ${novo ? demoHTML() : ""}
+
     <section class="section hm-sec" id="comecar">
       <div class="wrap">
         <h2 class="hm-h">${ic("compass", 'width="22" height="22"')} O que queres fazer?</h2>
@@ -1488,11 +1515,11 @@
 
     <section class="section vsara-sec" id="video-aluna">
       <div class="wrap">
-        <h2 class="hm-h">${icFill("star")} Alunos a mostrar a app</h2>
+        <h2 class="hm-h">${icFill("star")} Alunos parceiros a mostrar a app</h2>
         <div class="vsara rv">
           ${[["sara", "Sara", "o plano até ao exame, os temas e os prováveis", "da"], ["edu", "Edu", "os testes da escola, o Exame Previsto e os exames resolvidos", "do"], ["mary", "Mary", "como estuda na app para os testes e o exame", "da"], ["bia", "Bia", "os resumos, a escrita, os exames resolvidos e as simulações", "da"]].map(([k, nome, d, art]) => `<button class="vsara-card" type="button" data-act="video-aluno" data-v="${k}" aria-label="Ver o vídeo ${art} ${nome} com som">
             <span class="vsara-ph" style="background-image:url(assets/video/${k}-capa.jpg)"><video muted loop playsinline preload="none" poster="assets/video/${k}-capa.jpg" data-src="assets/video/${k}-loop.mp4" aria-hidden="true"></video><span class="vsara-play">▶</span></span>
-            <b>${nome}</b><small>Mostra ${d}</small></button>`).join("")}
+            <b>${nome} <em class="vs-parc">Parceria</em></b><small>Mostra ${d}</small></button>`).join("")}
         </div>
       </div>
     </section>
@@ -1526,13 +1553,50 @@
     <section class="section alt" id="faq">
       <div class="wrap" style="max-width:840px">
         <div class="section-head center rv"><span class="eyebrow">${ic("chat", 'width="18" height="18"')} Perguntas frequentes</span><h2>Antes de começares</h2></div>
-        ${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}
+        ${FAQ.map(([q, a], i) => `<details${i >= 5 ? ' class="faq-x"' : ""}><summary>${q}</summary><p>${a}</p></details>`).join("")}
+        ${FAQ.length > 5 ? `<button class="btn btn-ghost btn-sm faq-mais" type="button" data-act="faq-mais">Ver mais ${FAQ.length - 5} perguntas</button>` : ""}
         <p class="small muted" style="text-align:center;margin-top:18px">É pai ou mãe? <a href="#pais">Veja como a Nota20 ajuda o seu filho</a>.</p>
       </div>
     </section>`;
     const f = document.getElementById("hm-ia");
     if (f) f.addEventListener("submit", (e) => { e.preventDefault(); hmPerguntar($("#hm-ask").value); });
-    vsaraLoop();
+    vsaraLoop(); demoLiga();
+  }
+  /* exemplo da correção com IA (identificado como exemplo): a caneta sublinha e a nota sobe */
+  function demoHTML() {
+    return `<section class="section hm-sec"><div class="wrap"><div class="demo-ia" id="demo-ia">
+      <div class="dm-txt"><span class="dm-tag">Exemplo: excerto de um texto de opinião</span>
+        <p>Na minha opinião, <mark class="ok" data-n="Tese clara logo no início">as redes sociais aproximam-nos</mark> de quem está longe. <mark class="ok" data-n="Bom exemplo concreto">Durante a pandemia, foi por videochamada que muitos avós viram os netos.</mark> <mark class="no" data-n="Repetição: escolhe «mas» ou «no entanto»">Mas, no entanto,</mark> <mark class="no" data-n="Falta explicar porquê, com um exemplo">também têm coisas más</mark>, por isso devemos usá-las com medida.</p>
+        <p class="dm-nota" aria-live="off"></p></div>
+      <div class="dm-res"><span class="eyebrow">${ic("sparkle", 'width="16" height="16"')} O Lince corrige</span>
+        <div class="dm-score"><b>38</b><span>/44</span></div>
+        <div class="dm-par"><span>A<b>9</b></span><span>B<b>9</b></span><span>C<b>8</b></span><span>CL<b>12</b></span></div>
+        <p>Vês a nota por critério do exame e o que mudar para subir.</p>
+        <a class="btn btn-primary btn-sm" href="#t-texto-opiniao/exercicios">Corrigir um texto meu ${ic("arrow")}</a><small>A primeira correção é grátis. A nota é uma estimativa.</small></div>
+    </div></div></section>`;
+  }
+  function demoLiga() {
+    const d = document.getElementById("demo-ia"); if (!d) return;
+    const ms = $$("mark", d), nota = $(".dm-nota", d), sc = $(".dm-score b", d);
+    if (REDUCED || !("IntersectionObserver" in window)) { ms.forEach((m) => m.classList.add("on")); nota.textContent = "Tese clara e um bom exemplo. Falta desenvolver o segundo argumento."; d.classList.add("fim"); return; }
+    sc.textContent = "0";
+    const PASSO = [11, 21, 30, 38];
+    const o = new IntersectionObserver((es) => {
+      if (!es[0].isIntersecting) return; o.disconnect();
+      ms.forEach((m, i) => setTimeout(() => {
+        if (!d.isConnected) return;
+        m.classList.add("on"); nota.className = "dm-nota on " + (m.classList.contains("ok") ? "ok" : "no"); nota.textContent = m.dataset.n;
+        sobe(sc, PASSO[i], 650);
+        if (i === ms.length - 1) d.classList.add("fim");
+      }, 500 + i * 1100));
+      setTimeout(() => { if (d.isConnected) { nota.className = "dm-nota on"; nota.textContent = "Tese clara e um bom exemplo. Falta desenvolver o segundo argumento."; } }, 500 + ms.length * 1100 + 900);
+    }, { threshold: 0.45 });
+    o.observe(d);
+  }
+  function sobe(el, ate, dur) {
+    const de = +el.textContent || 0, t0 = performance.now();
+    const p = (t) => { const k = Math.min(1, Math.max(0, (t - t0) / dur)); el.textContent = Math.round(de + (ate - de) * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(p); };
+    requestAnimationFrame(p);
   }
   function hmPerguntar(q) {
     q = String(q || "").trim(); if (!q) { const i = $("#hm-ask"); if (i) i.focus(); return; }
@@ -2055,7 +2119,7 @@
           ${full ? "" : lockCard("Resumo completo, com todos os temas e exemplos")}
           <div class="block-title" id="pontos"><span class="n">2</span><h2>Pontos-chave</h2></div>
           <ul class="keypoints">${pontos.map((p) => `<li class="rv"><span class="ck">${ic("check")}</span><span>${p}</span></li>`).join("")}
-            ${full ? "" : t.pontos.slice(pontos.length).map(() => `<li class="blurred" aria-hidden="true"><span class="ck">${ic("lock")}</span><span>Ponto-chave do plano Completo para memorizar antes do exame.</span></li>`).join("")}</ul>
+            ${full ? "" : t.pontos.slice(pontos.length).map((p) => `<li class="blurred rv" aria-hidden="true"><span class="ck">${ic("lock")}</span><span>${esc(strip(p).split(/\s+/).slice(0, 7).join(" ").replace(/[.,;:…]+$/, ""))}…</span></li>`).join("")}</ul>
           <div class="block-title" id="no-exame"><span class="n">3</span><h2>Como sai no exame</h2></div>
           <div class="exam-note rv"><span class="ic">${ic("target")}</span><span>${t.noExame}</span></div>
           ${historicoHTML(t)}
@@ -2353,8 +2417,8 @@
     }
     app.innerHTML = `<div class="wrap" style="max-width:900px;padding-bottom:60px">
       <div class="page-head"><span class="eyebrow">${icFill("bolt")} Treino</span><h1>Treino rápido</h1><p>Perguntas ao acaso, corrigidas na hora, com ligação à matéria. Bastam 10 minutos por dia.</p></div>
-      ${unlocked() ? "" : `<div data-meters>${meterHTML()}</div>`}
-      ${body}</div>`;
+      ${body}
+      ${unlocked() ? "" : `<div data-meters class="tr-meters">${meterHTML()}</div>`}</div>`;
     if (T) updateTreino();
   }
   function startTreino() {
@@ -2395,6 +2459,7 @@
       const rank = new Map(ordem.map((t, i) => [t.id, i - (t.grupo === cfg.fraco ? 6 : 0)]));
       ordem.sort((a, b) => rank.get(a.id) - rank.get(b.id));
     }
+    if (cfg.temas && cfg.temas.length) { const p = (t) => { const i = cfg.temas.indexOf(t.id); return i < 0 ? 99 : i; }; ordem.sort((a, b) => p(a) - p(b)); }
     const exames = REAL.slice().sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
     const exT = (e) => ({ id: "e:" + e.id, tipo: "exame", min: 120, titulo: `Resolver o ${e.titulo}`, sub: "Com tempo e depois corrigir", href: `#e-${e.id}`, lock: !canOpen(e) });
     const tasks = [];
@@ -2703,7 +2768,7 @@
       f.innerHTML = `<div class="fab-pop" hidden></div><button type="button" class="fab-b" data-act="fab" aria-expanded="false" aria-label="Perguntar à IA">${lince()}<span>IA</span></button>`;
       document.body.appendChild(f);
     }
-    f.hidden = v === "duvidas" || v === "parcerias-admin";
+    f.hidden = v === "duvidas" || v === "diagnostico" || v === "parcerias-admin";
     const pop = f.querySelector(".fab-pop"); pop.hidden = true; f.querySelector(".fab-b").setAttribute("aria-expanded", "false");
   }
   function fabPop() {
@@ -2747,6 +2812,12 @@
     ["Exame", [["exames", "#exames", "file", "Exames resolvidos"], ["simulado", "#simulado", "timer", "Simulado"], ["provaveis", "#provaveis", "flame", "Prováveis 2027"], ["media", "#media", "trophy", "Média e entrada"]]],
     ["Mais", [["duvidas", "#duvidas", "sparkle", "Lince IA"], ["ranking", "#ranking", "trophy", "Ranking"], ["parcerias", "#parcerias", "star", "Parcerias"]]],
   ];
+  /* menu «Mais» do telemóvel: tudo o que não cabe na barra de baixo */
+  function abrirMais() {
+    const FORA = new Set(["estudar", "treino", "exames"]);
+    openModal(`<div class="tbm-h"><h3>Mais</h3><button class="tbm-x" type="button" data-act="modal-close" aria-label="Fechar">${ic("x")}</button></div><div class="tbm-g">${SIDE.flatMap(([, its]) => its).filter(([k]) => !FORA.has(k)).concat(unlocked() ? [] : [["precos", "#precos", "crown", "Preços"]], [["conta", "#conta", "user", "A tua conta"]]).map(([, h, i, t]) => `<a href="${h}" data-act="modal-close"><i>${i === "flame" ? icFill("flame") : ic(i)}</i>${t}</a>`).join("")}</div>`);
+    const m = $(".modal", modalRoot); if (m) { m.classList.add("tbm"); m.parentElement.classList.add("tbm-bg"); }
+  }
   const SEM_SIDE = new Set(["inicio", "termos", "conta", "parcerias-admin"]);
   const META_DIA = 50;
   function topoSet() {
@@ -3012,9 +3083,10 @@
       if (Date.now() < store.get("leadPopAte", 0) || ssGet("n20:leadpop")) return;
     } catch (e) { return; }
     let feito = false, vistas = 0;
-    const bloqueada = () => /^#(precos|conta|pausa|termos|parcerias-admin)/.test(location.hash) || !!$(".modal-bg") || document.hidden;
+    const bloqueada = () => /^#(precos|conta|pausa|termos|parcerias-admin|diagnostico)/.test(location.hash) || !!$(".modal-bg") || document.hidden;
     const tentar = () => {
       if (feito || CONTA.user || store.get("lead", false)) return;
+      if (!store.get("diag", null)) return; /* só depois do diagnóstico: primeiro o aluno vê a app */
       if (bloqueada()) { setTimeout(tentar, 15000); return; }
       feito = true; ssSet("n20:leadpop", "1"); removeEventListener("hashchange", contar);
       const el = document.createElement("aside");
@@ -3031,9 +3103,9 @@
       $(".lp-x", el).addEventListener("click", () => fechar()); addEventListener("keydown", esc);
       GC.event("guia-popup-visto");
     };
-    const contar = () => { if (++vistas >= 2) tentar(); };
+    const contar = () => { if (store.get("diag", null) && ++vistas >= 2) tentar(); };
     addEventListener("hashchange", contar);
-    setTimeout(tentar, 30000);
+    if (store.get("diag", null)) setTimeout(tentar, 30000);
   }
   async function submitLead(form) {
     const pop = form.closest(".lead-pop");
@@ -3962,6 +4034,14 @@
     const io = new IntersectionObserver((es) => { es.forEach((e) => { const v = e.target; if (e.isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); }); }, { threshold: 0.35 });
     document.querySelectorAll(".vsara-ph video").forEach((v) => { if (!v.dataset.on) { io.observe(v); v.dataset.on = "1"; } });
   }
+  /* temas errados no diagnóstico, pela ordem em que saíram */
+  function diagFracos() {
+    const d = store.get("diag", null), idx = itemIndex(); if (!d || !d.res) return [];
+    const v = new Set(), out = [];
+    d.keys.forEach((k, i) => { const e = idx.get(k), id = e && (/^#t-([\w-]+)/.exec(e.href) || [])[1]; if (id && !d.res[i] && !v.has(id)) { v.add(id); out.push(topicById(id)); } });
+    return out.filter(Boolean);
+  }
+  function diagFracosTxt() { const l = diagFracos().filter((t) => !canOpen(t)).slice(0, 3).map((t) => `«${t.titulo}»`); return l.length ? `No diagnóstico falhaste em ${l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l[0]}. O resumo e os exercícios estão no plano Completo.` : "Todos os tópicos, exames e simulados estão no plano Completo."; }
   function renderDiagnostico(agora) {
     const d = store.get("diag", null), idx = itemIndex();
     const head = `<div class="page-head"><span class="eyebrow">${ic("target")} Diagnóstico grátis</span><h1>Em que ponto estás a Português?</h1>
@@ -3977,20 +4057,20 @@
     }
     const ok = d.res.filter(Boolean).length, n = d.res.length;
     const itens = d.keys.map((k, i) => ({ k, ok: d.res[i], e: idx.get(k) })).filter((x) => x.e);
-    const fracos = itens.filter((x) => !x.ok).slice(0, 3);
+    const fr = diagFracos().slice(0, 3), fech = fr.filter((t) => !canOpen(t)).length;
     const frase = ok === n ? "Excelente! Estás muito bem preparado nestes temas." : ok >= 6 ? "Muito bom. Tens uma boa base: falta afinar poucos temas." : ok >= 4 ? "Estás a meio caminho. Com um plano, isto sobe depressa." : "Há muito a ganhar. A boa notícia: estes temas aprendem-se com treino.";
     app.innerHTML = `<div class="wrap" style="max-width:820px;padding-bottom:60px">${head}
       <div class="card des-res rv" id="diag-res">
         <span class="eyebrow">${icFill("trophy")} O teu diagnóstico</span>
-        <div class="des-score"><b>${ok}</b><span>/${n}</span></div>
-        <div class="des-quad" aria-hidden="true">${d.res.map((x) => `<i class="${x ? "ok" : "no"}"></i>`).join("")}</div>
+        <div class="dg-ring" role="img" aria-label="${ok} certas em ${n}"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="68"/><circle class="v" cx="80" cy="80" r="68" pathLength="100" style="--p:${Math.round((ok / n) * 100)}"/></svg><div><b>${ok}</b><span>de ${n}</span></div></div>
         <p class="des-frase">${frase}</p>
-        ${fracos.length ? `<p class="muted" style="font-weight:800;margin:0 0 8px">Começa por aqui:</p><div class="row" style="justify-content:center">${fracos.map((x) => `<a class="btn btn-soft btn-sm" href="${x.e.href}">${esc(x.e.label)} ${ic("arrow")}</a>`).join("")}</div>` : ""}
-        <div class="row" style="justify-content:center;margin-top:10px"><a class="btn btn-primary btn-shine" href="#plano">${ic("calendar")} Criar o meu plano grátis</a>
-        ${testeDisp() ? `<button class="btn btn-yellow" type="button" data-act="teste">${icFill("bolt")} Desbloquear tudo 7 dias grátis</button>` : CONTA.on && !CONTA.user ? `<button class="btn btn-ghost" type="button" data-act="login" data-m="diag">Guardar o progresso (conta grátis)</button>` : ""}</div>
+        ${fr.length ? `<div class="dg-plano"><b>${fr.length === 1 ? "O tema que mais te faz falta" : `Os ${fr.length} temas para atacar primeiro`}</b><ol>${fr.map((t, i) => `<li style="--i:${i}"><span>${i + 1}</span><a href="#t-${t.id}"><b>${esc(t.titulo)}</b><small>${t.exercicios.length} exercícios · ${minLeitura(t)} min de resumo${canOpen(t) ? "" : " · plano Completo"}</small></a>${ic(canOpen(t) ? "arrow" : "lock")}</li>`).join("")}</ol></div>` : ""}
+        <div class="row dg-acts">${fech ? `<button class="btn btn-primary btn-shine" type="button" data-act="paywall" data-r="diag">${ic("lock")} ${fech === 1 ? "Desbloquear o meu tema fraco" : `Desbloquear os meus ${fech} temas fracos`}</button>` : ""}
+        <button class="btn ${fech ? "btn-ghost" : "btn-primary"}" type="button" data-act="diag-plano">${ic("calendar")} ${fr.length ? "Criar plano com os meus erros" : "Criar o meu plano"}</button></div>
+        ${testeDisp() ? `<button class="dg-link" type="button" data-act="teste">Ou experimenta tudo 7 dias grátis, sem cartão</button>` : CONTA.on && !CONTA.user ? `<button class="dg-link" type="button" data-act="login" data-m="diag">Guardar o progresso (conta grátis)</button>` : ""}
       </div>
       <h2 class="des-h">Tema a tema</h2>
-      <div class="des-list">${itens.map((x) => `<div class="des-it ${x.ok ? "ok" : "no"}"><span class="fi">${ic(x.ok ? "check" : "x")}</span><div><b>${esc(x.e.label)}</b><span>${esc(strip(x.e.item.enunciado)).slice(0, 140)}</span><a href="${x.e.href}">${x.ok ? "Rever na mesma" : "Estudar este tema"} ${ic("arrow")}</a></div></div>`).join("")}</div>
+      <div class="des-list dg-list">${itens.map((x, i) => `<div class="des-it ${x.ok ? "ok" : "no"}" style="--i:${i}"><span class="fi">${ic(x.ok ? "check" : "x")}</span><div><b>${esc(x.e.label)}</b><span>${esc(strip(x.e.item.enunciado)).slice(0, 140)}</span><a href="${x.e.href}">${x.ok ? "Rever na mesma" : "Estudar este tema"} ${ic("arrow")}</a></div></div>`).join("")}</div>
       <div class="row mt" style="justify-content:center"><button class="btn btn-ghost btn-sm" type="button" data-act="qz-start" data-k="diag">${REDO_SVG} Fazer outro diagnóstico</button><a class="btn btn-soft btn-sm" href="#desafio">${icFill("bolt")} Desafio do dia</a></div>
     </div>`;
     if (agora) {
@@ -4607,6 +4687,7 @@
      ============================================================ */
   /* depois de entrar ou criar conta a partir de «Comprar»: segue logo para o pagamento, a não ser que já tenha esse plano */
   const pagoTudo = () => { const p = CONTA.perfil; return !!p && (p.plano === "completo" || (p.plano === "mensal" && !!p.completo_ate && Date.parse(p.completo_ate) > Date.now())); };
+  function guardaPartes() { const o = {}; MODS.forEach((m) => { if (modAtivo(m.id)) o[m.id] = Date.parse(modAte[m.id]); }); ssSet("n20:partes-antes", JSON.stringify(o)); }
   function seguirCompra(pend) {
     ssSet("n20:pos-compra", ""); ssSet("n20:pos-login", ""); ssSet("n20:pos-mes", "");
     const modC = pend && pend.mod ? MODS.find((m) => m.id === pend.mod && m.link) : null;
@@ -4617,7 +4698,7 @@
     const lk = modC ? modC.link : pend && pend.mes && C.PAYMENT_LINK_MES ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
     if (!lk) { route(); return; }
     const pc = parceiroAtivo(); AOVIVO.checkout(pc ? pc.codigo : "");
-    location.href = payHref(lk, !!modC);
+    guardaPartes(); location.href = payHref(lk, !!modC);
   }
   document.addEventListener("click", (ev) => {
     /* link para a página onde já estás (ex.: «Desbloquear» com #precos já na barra): o browser não muda nada, por isso vamos lá à mão */
@@ -4638,7 +4719,7 @@
         openLogin("comprar", () => seguirCompra(pend));
         return;
       }
-      buy.href = payHref(lk, !!modC);
+      guardaPartes(); buy.href = payHref(lk, !!modC);
       AOVIVO.checkout(cod());
     }
     if (ev.target.closest("a[data-pack]")) AOVIVO.pack();
@@ -4907,6 +4988,16 @@
       case "sim-ai": simAI(a.dataset.key); break;
       case "code": abrirCodigo(); break;
       case "modal-close": closeModal(); break;
+      case "mais": abrirMais(); break;
+      case "diag-plano": {
+        const g = {}; diagFracos().forEach((t) => { g[t.grupo] = (g[t.grupo] || 0) + 1; });
+        const top = Object.keys(g).sort((x, y) => g[y] - g[x])[0] || "nenhum";
+        st.plano = Object.assign({ dias: [1, 2, 3, 4, 5], min: 45 }, st.plano || {}, { fraco: top, temas: diagFracos().map((t) => t.id) });
+        store.set("plano", st.plano); GC.event("diag-plano"); location.hash = "#plano";
+        toast(`<span class="tl">${lince()}</span><div><b>O teu plano está pronto</b><span>Começa pelos temas em que falhaste. Podes mudar os dias e o tempo em «Ajustar o plano».</span></div>`, 4500);
+        break;
+      }
+      case "faq-mais": { const w = a.closest(".wrap"); w.classList.add("faq-tudo"); const p = $(".faq-x summary", w); a.remove(); if (p) p.focus(); break; }
       case "qz-start": qzStart(a.dataset.k); break;
       case "qz-next": qzNext(); break;
       case "des-share": desPartilhar(); break;
@@ -5017,7 +5108,15 @@
   route();
   chipConta();
   chipInstalar();
-  { let pst = null; const upd = () => { pst = null; document.body.classList.toggle("promo-scrolled", window.scrollY > 520); }; window.addEventListener("scroll", () => { if (!pst) pst = requestAnimationFrame(upd); }, { passive: true }); upd(); }
+  /* o Lince encolhe ao descer e sai da frente (com a barra do preço) quando os planos estão no ecrã */
+  let fabY = window.scrollY;
+  const fabUpd = () => {
+    const y = window.scrollY, pl = document.querySelector("#app .plans"), pt = document.querySelector("#app .partes");
+    if (Math.abs(y - fabY) > 8) { document.body.classList.toggle("fab-mini", y > fabY && y > 120); fabY = y; }
+    const r = pl && pl.getBoundingClientRect(), fim = pt ? pt.getBoundingClientRect().bottom : r && r.bottom;
+    document.body.classList.toggle("nos-planos", !!r && r.top < innerHeight - 120 && fim > 100);
+  };
+  { let pst = null; const upd = () => { pst = null; fabUpd(); document.body.classList.toggle("promo-scrolled", window.scrollY > 520); }; window.addEventListener("scroll", () => { if (!pst) pst = requestAnimationFrame(upd); }, { passive: true }); upd(); }
   CONTA.contador().then((c) => {
     const min = C.CONTADOR_MIN || 100;
     if (!c || c.alunos < min) return;
