@@ -10,6 +10,8 @@
   const TOPICS = D.topics;
   const EXAMS = D.exames;
   const SIMS = D.simulados || [D.simulado];
+  const PRONTOS = D.testesProntos || [];   /* testes da escola prontos a fazer (Nota20+) */
+  const provaDe = (id) => SIMS.find((x) => x.id === id) || PRONTOS.find((x) => x.id === id) || SIMS[0];
 
   /* ---------- estatísticas anónimas (GoatCounter, sem cookies) ---------- */
   const GC = (() => {
@@ -79,7 +81,7 @@
     treino: null,
     filter: "todos"
   };
-  if (st.sim) SIM = SIMS.find((x) => x.id === st.sim.id) || SIMS[0];
+  if (st.sim) SIM = provaDe(st.sim.id);
   const wasWrong = new Set();
   const saveStudied = () => store.set("studied", [...st.studied]);
   const saveRes = () => store.set("res", st.res);
@@ -122,7 +124,7 @@
   const CONTA = (() => {
     const on = !!(C.SUPABASE_URL && C.SUPABASE_KEY);
     const REF = on ? ((String(C.SUPABASE_URL).match(/https:\/\/([^.]+)/) || [])[1] || "") : "";
-    const NAO_SINC = new Set(["unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto"]);
+    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto"]);
     let sb = null, user = null, perfil = null, carregar = null, timer = null, ultima = null, voltouGoogle = false;
     const temSessao = () => { try { return !!localStorage.getItem(`sb-${REF}-auth-token`); } catch (e) { return false; } };
     const lib = () => window.supabase && window.supabase.createClient ? Promise.resolve() : (carregar = carregar || new Promise((ok, falha) => {
@@ -156,6 +158,8 @@
       const { data } = await sb.from("perfis").select("plano,email,completo_ate,teste_usado").eq("id", user.id).maybeSingle();
       perfil = data || null;
       if (!perfil) return;
+      if (perfil.plano === "plus") { perfil.plus = true; perfil.plano = "completo"; } /* o Nota20+ tem tudo o que há no Completo */
+      if (!!perfil.plus !== !!store.get("plus", false)) { store.set("plus", !!perfil.plus); if (currentView === "testes-prontos") setTimeout(() => { renderProntos(); enhance(app); }, 0); }
       const mensal = perfil.plano === "mensal" && !!perfil.completo_ate && Date.parse(perfil.completo_ate) > Date.now();
       const conv = !mensal && perfil.plano !== "completo" && !!perfil.completo_ate && Date.parse(perfil.completo_ate) > Date.now();
       convAte = mensal ? null : conv ? perfil.completo_ate : (perfil.plano === "completo" ? null : (perfil.completo_ate || null));
@@ -215,7 +219,8 @@
       const recarregar = await sincronizar();
       return recarregar;
     }
-    function retirarAcessoConta() { const tinha = st.unlocked; if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); } return tinha && !st.unlocked; }
+    function retirarAcessoConta() {
+    store.set("plus", false); const tinha = st.unlocked; if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); } return tinha && !st.unlocked; }
     async function arranque() {
       if (!on) return;
       /* o acesso pago vive na conta: sem sessão válida, este aparelho deixa de o ter */
@@ -560,7 +565,7 @@
       ${!CONTA.on ? `<div class="card"><p style="margin:0">As contas ainda não estão disponíveis.</p></div>`
         : u ? `<div class="card conta-card">
             <p><b>Email</b><span>${esc(u.email || "")}</span></p>
-            <p><b>Plano</b><span>${p && p.plano === "mensal" && unlocked() ? '<span class="chip free">Mensal</span> renova todos os meses · <a href="#precos">ver preços</a>' : p && p.plano === "completo" ? '<span class="chip free">Completo</span> <a href="#precos">ver preços</a>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
+            <p><b>Plano</b><span>${p && p.plano === "mensal" && unlocked() ? '<span class="chip free">Mensal</span> renova todos os meses · <a href="#precos">ver preços</a>' : p && p.plano === "completo" ? '<span class="chip free">' + (temPlus() ? "Nota20+" : "Completo") + '</span> <a href="#precos">ver preços</a>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
             <p><b>Progresso</b><span>${CONTA.ultima ? `guardado às ${esc(fmtData(CONTA.ultima))}` : "guardado automaticamente"} · ${st.xp} XP</span></p>
             <div class="row mt"><button class="btn btn-ghost btn-sm" type="button" data-act="conta-guardar">Guardar agora</button><button class="btn btn-soft btn-sm" type="button" data-act="conta-sair">Sair</button></div>
             <div class="row mt"><button class="btn btn-yellow btn-sm" type="button" data-act="ir-avaliar">⭐ Avaliar a Nota20</button></div>
@@ -1138,7 +1143,7 @@
     if (item.ficha) return '<span class="chip">Gramática</span>';
     const c = [];
     /* «optn» e não «opt»: a classe .opt é das opções de resposta (senão as contas das opções ficavam trocadas) */
-    if (ctx.exam) c.push(item.obrigatorio ? '<span class="chip req">Obrigatório</span>' : '<span class="chip optn">Opcional</span>');
+    if (ctx.exam && !pronto()) c.push(item.obrigatorio ? '<span class="chip req">Obrigatório</span>' : '<span class="chip optn">Opcional</span>');
     const cot = item.cotacao || 13;
     if (ctx.exam || item.tipo === "aberta" || item.tipo === "texto") c.push(`<span class="chip num">${cot} pontos</span>`);
     const tipo = { mc: "Escolha múltipla", multi: "Seleção", completar: "Completamento", aberta: "Resposta restrita", texto: "Resposta extensa" }[item.tipo];
@@ -1379,7 +1384,7 @@
     store.set("tentativas", T);
   }
   /* ---------- foto da resposta: a IA lê a letra, o aluno confirma, e só depois se corrige ---------- */
-  const temPlus = () => !!(CONTA.perfil && CONTA.perfil.plano === "plus");
+  const temPlus = () => !!(CONTA.perfil ? CONTA.perfil.plus : CONTA.on && store.get("plus", false));
   const FOTO_ON = !!C.IA_FOTO;
   function fotoBtn(txt, nova, cls) { return FOTO_ON ? `<label class="btn ${cls || "btn-soft btn-sm"} foto-b ai-only" role="button" tabindex="0">${ic("camera")} ${txt || "Fotografar resposta"}<input type="file" accept="image/*" data-foto${nova ? " data-nova" : ""} hidden></label>` : ""; }
   function abrirPlus(que) {
@@ -1536,7 +1541,7 @@
     if (["precos", "avaliacoes", "faq", "como-funciona", "comecar", "previsao"].includes(h)) { view = "inicio"; scrollTo = h; }
     if (view.includes("/")) { anchor = view.slice(view.indexOf("/") + 1); view = view.slice(0, view.indexOf("/")); }
     currentView = (view.startsWith("t-") || view.startsWith("m-")) ? "estudar" : view.startsWith("e-") ? "exames" : view;
-    const navOf = { testes: "plano", treino: "estudar", erros: "estudar", cabula: "estudar", simulado: "exames", desafio: "estudar", revisao: "estudar" };
+    const navOf = { testes: "plano", "testes-prontos": "plano", treino: "estudar", erros: "estudar", cabula: "estudar", simulado: "exames", desafio: "estudar", revisao: "estudar" };
     ttsStop();
     if (QZ && currentView !== QZ.kind) QZ = null;
     if (h === "precos") saidaVer();
@@ -1548,7 +1553,7 @@
     else if (view.startsWith("t-")) renderTopic(view.slice(2));
     else if (view.startsWith("e-")) renderExam(view.slice(2));
     if (/^[tme]-/.test(view)) { const h1 = app.querySelector("h1"); store.set("ultimo", { h: "#" + view, tit: h1 ? h1.textContent.trim().slice(0, 80) : "" }); }
-    else ({ inicio: renderHome, foto: renderFoto, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
+    else ({ inicio: renderHome, foto: renderFoto, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, "testes-prontos": renderSim, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
     {
       const UP = { plano: "plano", provaveis: "provaveis", exames: "exames", media: "media", conta: "conta" }[view];
       const w = UP && !unlocked() ? app.querySelector(".wrap") : null;
@@ -1599,8 +1604,8 @@
     const cta = (cls = "") => t7 ? `<button class="btn btn-ouro ${cls}" type="button" data-act="teste">Começar grátis</button>` : `<a class="btn btn-ouro ${cls}" href="#estudar">Começar grátis</a>`;
     const nota = t7 ? "7 dias com tudo aberto, sem cartão. Depois ficas com a versão grátis." : "Sem cartão. Só precisas do teu email.";
     const INC = [
-      ["Para os testes da escola", [["Resumos de todas as obras", `${TOPICS.length} tópicos, do 10.º ao 12.º ano`, "#estudar"], ["Exercícios com resolução", `${nExercicios} para treinar`, "#exercicios"], ["Plano para o teste", "Escolhes a matéria e a data", "#testes"]]],
-      ["Para o exame nacional", [["Exames resolvidos", `${REAL.length} provas, item a item`, "#exames"], ["Temas mais prováveis de 2027", `Análise de ${H.provas.length} provas`, "#provaveis"], ["Simulado com tempo", "Com nota estimada no fim", "#simulado"]]],
+      ["Para os testes da escola", [["Resumos de todas as obras", `${TOPICS.length} tópicos, do 10.º ao 12.º ano`, "#estudar"], ["Exercícios com resolução", `${nExercicios} para treinar`, "#exercicios"], ["Plano para o teste", "Escolhes a matéria e a data", "#testes"], ["Testes prontos", C.PLUS_LINK ? "Com nota e correção, no Nota20+" : "Em breve, no Nota20+", "#testes-prontos"]]],
+      ["Para o exame nacional", [["Exames resolvidos", `${REAL.length} provas, item a item`, "#exames"], ["Exames por tema", "Perguntas e PDF grátis, sem conta", "exames-por-tema/"], ["Temas mais prováveis de 2027", `Análise de ${H.provas.length} provas`, "#provaveis"], ["Simulado com tempo", "Com nota estimada no fim", "#simulado"]]],
       ["Quando tens uma dúvida", [["Lince, o explicador com IA", "Responde na hora", "#duvidas"], ["Correção de textos", "Nota e o que mudar para subir", "#foto"], ["Em que curso entravas", "Com a média que tens hoje", "#media"]]]
     ];
     app.innerHTML = `<div class="ld">
@@ -2978,6 +2983,7 @@
           <div class="tst-anos" role="group" aria-label="Ano">${["10.º", "11.º", "12.º"].map((a) => `<button type="button" data-act="teste-ano" data-v="${a}" aria-pressed="${a === ano}">${a} ano</button>`).join("")}</div></div>
       </section>
       ${T ? meu + `<button type="button" class="btn btn-ghost tst-outro" data-act="wiz-novo">${ic("calendar")} Marcar outro teste</button>` + (st.wiz && st.wiz.aberto ? wizHTML(ano) : "") : wizHTML(ano)}
+      ${prontosBanner(ano)}
       <div class="tst-reg"><h2>Os testes do ${ano} ano</h2>
         <div class="tst-anos sm" role="group" aria-label="Organização da escola"><button type="button" data-act="teste-reg" data-v="per" aria-pressed="${regime === "per"}">3 períodos</button><button type="button" data-act="teste-reg" data-v="sem" aria-pressed="${regime === "sem"}">2 semestres</button></div></div>
       <p class="muted small" style="font-weight:600;margin:-4px 0 14px">A ordem segue as planificações mais usadas. Cada escola tem a sua: se o teu professor seguir outra ordem, escolhe tu os tópicos acima.</p>
@@ -2986,6 +2992,7 @@
           <h4>${esc(x.tit)}</h4>
           <div class="tm-tops">${x.tops.map(chipT).join("")}</div>
           <button type="button" class="btn btn-primary btn-sm" data-act="teste-pick" data-i="${x.i}">${ic("target")} Preparar este teste</button>
+          ${PRONTOS.filter((q) => q.ano === ano && q.titulo.split(" ").pop() === x.tit.split(" ").pop()).map((q) => `<a class="tp-lk" href="#testes-prontos/${q.id}">${ic(temPlus() ? "file" : "lock")} Fazer um teste pronto</a>`).join("")}
         </article>`).join("")}</div></section>`).join("")}
     </div>`;
   }
@@ -3110,7 +3117,7 @@
      MENU LATERAL (computador, dentro da app)
      ============================================================ */
   const SIDE = [
-    ["Organizar", [["plano", "#plano", "compass", "Plano até ao exame"], ["testes", "#testes", "calendar", "Teste da escola"], ["pausa", "#pausa", "leaf", "Foco e pausa"]]],
+    ["Organizar", [["plano", "#plano", "compass", "Plano até ao exame"], ["testes", "#testes", "calendar", "Teste da escola"], ["testes-prontos", "#testes-prontos", "file", "Testes prontos"], ["pausa", "#pausa", "leaf", "Foco e pausa"]]],
     ["Estudar", [["foto", "#foto", "camera", "Corrigir folha"], ["estudar", "#estudar", "book", "Tópicos"], ["exercicios", "#exercicios", "pen", "Exercícios"], ["desafio", "#desafio", "bolt", "Desafio do dia"], ["treino", "#treino", "target", "Treino rápido"], ["revisao", "#revisao", "layers", "Revisão"], ["erros", "#erros", "check", "Os meus erros"]]],
     ["Exame", [["exames", "#exames", "file", "Exames resolvidos"], ["simulado", "#simulado", "timer", "Simulado"], ["provaveis", "#provaveis", "flame", "Prováveis 2027"], ["media", "#media", "trophy", "Média e entrada"]]],
     ["Mais", [["duvidas", "#duvidas", "sparkle", "Lince IA"], ["ranking", "#ranking", "trophy", "Ranking"], ["precos", "#precos", "crown", "Preços"], ["parcerias", "#parcerias", "star", "Parcerias"]]],
@@ -3826,6 +3833,42 @@
     window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
   }
 
+  /* ---------- Testes prontos (Nota20+) ----------
+     Testes originais da Nota20 no formato dos testes da escola. Quem não tem Nota20+ vê a folha, a primeira pergunta e o que falta. */
+  const prontosAno = () => st.prontoAno || store.get("testeAno", "12.º");
+  function prontosBanner(ano) {
+    const l = PRONTOS.filter((x) => x.ano === ano); if (!l.length) return "";
+    return `<a class="tp-ban rv" href="#testes-prontos"><span class="tp-mini" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Treina com um teste antes do teste</b><small>${esc(l.map((x) => x.titulo).join(" e "))}: 90 minutos, com nota e correção.</small></span><span class="btn btn-ouro btn-sm">Ver testes</span></a>`;
+  }
+  const folhaCab = (t) => `<div class="tp-cab"><div><b>Teste de Português</b><span>${esc(t.ano)} ano</span></div><p><span>Nome</span><i></i><span>N.º</span><i class="c"></i></p><p><span>Data</span><i class="c"></i><span>Classificação</span><i></i></p></div>`;
+  function plusCaixa(q) {
+    const link = C.PLUS_LINK, comprar = link ? `<a class="btn btn-ouro" href="${esc(payHref(link, true))}" rel="noopener" data-buy data-plus>Ter o Nota20+ · ${esc(C.PLUS_PRECO)}</a>` : "";
+    return `<div class="tp-plus"><h2>${q ? `Faz o teste todo com o Nota20+` : "Os testes prontos são do Nota20+"}</h2><ul><li>${PRONTOS.length} testes, do 10.º ao 12.º ano</li><li>O Lince corrige o que escreves e dá-te a nota</li><li>Proposta de resposta em todas as perguntas</li></ul>${comprar || `<p class="tp-breve"><b>O Nota20+ está quase a chegar.</b> Até lá, prepara o teste com os resumos e os exercícios.</p><a class="btn btn-ouro" href="#testes">Preparar o meu teste</a>`}</div>`;
+  }
+  function renderProntos() {
+    if (st.sim && SIM.pronto && temPlus()) return st.sim.submitted ? renderSimResults() : renderSimRunning();
+    const id = (/^#testes-prontos\/([\w-]+)$/.exec(location.hash) || [])[1], t = id && PRONTOS.find((x) => x.id === id);
+    if (t) {
+      const A = t.grupos[0].partes[0], n = t.grupos.reduce((s, g) => s + g.partes.reduce((a, p) => a + p.itens.length, 0), 0), plus = temPlus(), h = st.simHist[t.id];
+      app.innerHTML = `<div class="wrap tp" style="padding-bottom:60px"><a class="tp-volta" href="#testes-prontos">Todos os testes</a>
+        <div class="tp-det"><div class="tp-info"><h1>${esc(t.titulo)}</h1><p>${esc(t.descricao)}</p>
+          <dl><div><dt>Tempo</dt><dd>${t.duracao} min</dd></div><div><dt>Perguntas</dt><dd>${n}</dd></div><div><dt>Total</dt><dd>200 pontos</dd></div></dl>
+          ${plus ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-start" data-id="${t.id}">${h ? "Fazer outra vez" : "Começar o teste"}</button>${h ? `<p class="small muted">Última nota: ${v1(h.total / 10)} valores</p>` : ""}` : plusCaixa(true)}</div>
+        <article class="tp-folha">${folhaCab(t)}<h2>${esc(t.grupos[0].nome)}</h2><div class="tp-txt">${A.texto}</div>
+          <div class="tp-q"><b>1.</b><p>${A.itens[0].enunciado}</p><span>${A.itens[0].cotacao}</span></div>
+          <div class="tp-resto" aria-hidden="true">${[2, 3, 4, 5].map((k) => `<div class="tp-q"><b>${k}.</b><p><i style="width:${96 - k * 3}%"></i><i style="width:${48 + k * 6}%"></i></p><span>20</span></div>`).join("")}</div>
+          <p class="tp-mais">${plus ? "Mais" : `${ic("lock", 'width="16" height="16"')} Mais`} ${n - 1} perguntas no teste completo</p></article></div></div>`;
+      return;
+    }
+    const ano = prontosAno(), l = PRONTOS.filter((x) => x.ano === ano);
+    app.innerHTML = `<div class="wrap tp" style="padding-bottom:60px">
+      <section class="tp-hero"><div><h1>Um teste antes do teste.</h1><p>Testes completos no formato dos que se fazem na escola: um texto da obra, gramática e escrita. Fazes em 90 minutos e sabes que nota tinhas.</p>
+        <div class="tst-anos" role="group" aria-label="Ano">${["10.º", "11.º", "12.º"].map((a) => `<button type="button" data-act="pronto-ano" data-v="${a}" aria-pressed="${a === ano}">${a} ano</button>`).join("")}</div></div>${lince()}</section>
+      <div class="tp-l">${l.map((t) => { const h = st.simHist[t.id]; return `<a class="tp-card" href="#testes-prontos/${t.id}"><span class="tp-pap" aria-hidden="true"><b>Teste de Português</b><em>${esc(t.titulo)}</em><i></i><i></i><i></i><i></i><i></i>${h ? `<u>${v1(h.total / 10)}</u>` : temPlus() ? "" : `<s>${ic("lock", 'width="20" height="20"')}</s>`}</span><span class="tp-c"><b>${esc(t.titulo)}</b><small>${esc(t.temas.join(", "))}</small><span>${h ? "Ver ou repetir" : temPlus() ? "Abrir teste" : "Espreitar o teste"}</span></span></a>`; }).join("")}</div>
+      ${temPlus() ? "" : plusCaixa(false)}
+      <p class="muted small tp-nota">Testes originais, escritos pela Nota20 a partir das Aprendizagens Essenciais. Não são os testes da tua escola, mas treinam o mesmo tipo de perguntas.</p></div>`;
+  }
+
   /* ---------- Simulado ---------- */
   function simItems() {
     const out = [];
@@ -3835,7 +3878,10 @@
   function simAns(key) { return (st.sim && st.sim.answers && st.sim.answers[key]) || {}; }
   function setSimAns(key, patch) { st.sim.answers[key] = Object.assign({}, st.sim.answers[key], patch); saveSim(); }
 
+  const pronto = () => !!(st.sim && SIM.pronto);
   function renderSim() {
+    if (currentView === "testes-prontos") return renderProntos();
+    if (pronto()) return temMod("exames") ? renderSimIntro() : (st.sim = null, renderSim());
     if (!temMod("exames")) {
       app.innerHTML = `<div class="wrap" style="padding-bottom:60px"><div class="page-head"><span class="eyebrow">${ic("timer", 'width="18" height="18"')} Simulados</span><h1>${SIMS.length} simulados com tempo</h1><p>Provas originais no formato oficial: 120 minutos, 200 pontos e a regra dos 3 melhores opcionais.</p></div>
         <div class="grid grid-3" style="margin-bottom:22px">${SIMS.map((sm) => `<div class="card sim-card locked"><span class="lock">${ic("lock", 'width="18" height="18"')}</span><span class="eyebrow">Formato oficial</span><h3>${esc(sm.titulo)}</h3><p class="small muted" style="font-weight:600;margin:0">${esc(sm.descricao)}</p></div>`).join("")}</div>
@@ -3925,17 +3971,18 @@
       <circle class="bgc" cx="95" cy="95" r="80"/><circle class="fgc" id="ring-fg" cx="95" cy="95" r="80" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C * (1 - total / 200)}"/></svg>
       <div class="val"><div><b id="sim-total">${total}</b><span>/ 200 pontos</span></div></div></div>`;
   }
-  const simNotaTxt = () => simPorFazer().length ? "Esta nota ainda só conta com o que já foi corrigido. Pede a correção da prova ou dá tu a cotação, pergunta a pergunta." : Object.keys(st.sim.ia || {}).length ? "Nota estimada pela IA com os critérios do exame. No exame real pode ser diferente." : "Nota calculada com a regra oficial do exame.";
+  const simNotaTxt = () => simPorFazer().length ? "Esta nota ainda só conta com o que já foi corrigido. Pede a correção da prova ou dá tu a cotação, pergunta a pergunta." : Object.keys(st.sim.ia || {}).length ? (SIM.pronto ? "Nota estimada pela IA. O teu professor pode dar outra." : "Nota estimada pela IA com os critérios do exame. No exame real pode ser diferente.") : SIM.pronto ? "Nota calculada com a cotação do teste." : "Nota calculada com a regra oficial do exame.";
+  const simDet = (tot) => SIM.pronto ? "Todas as perguntas contam" : `Obrigatórios: ${tot.obrig} · 3 melhores opcionais: ${tot.best3}`;
   function renderSimResults() {
     const items = simItems(), tot = simTotal();
     let lastG = null;
     app.innerHTML = `<div class="wrap" style="max-width:880px;padding-bottom:60px">
       <div class="result" id="result-card">
         ${ringHTML(tot.total)}
-        <div><span class="eyebrow">${icFill("trophy")} Resultado do simulado</span><h2 style="margin:6px 0 8px" id="sim-grade">${(tot.total / 10).toFixed(1).replace(".", ",")} valores</h2>
-          <p class="muted" id="sim-detail" style="font-weight:700">Obrigatórios: ${tot.obrig} · 3 melhores opcionais: ${tot.best3}</p>
+        <div><span class="eyebrow">${icFill("trophy")} Resultado do ${SIM.pronto ? "teste" : "simulado"}</span><h2 style="margin:6px 0 8px" id="sim-grade">${(tot.total / 10).toFixed(1).replace(".", ",")} valores</h2>
+          <p class="muted" id="sim-detail" style="font-weight:700">${simDet(tot)}</p>
           <p style="font-weight:600" id="sim-nota">${simNotaTxt()}</p>
-          <div class="row"><button class="btn btn-ghost btn-sm" type="button" data-act="sim-reset">Repetir este simulado</button><button class="btn btn-soft btn-sm" type="button" data-act="sim-other">Escolher outro simulado</button></div></div>
+          <div class="row"><button class="btn btn-ghost btn-sm" type="button" data-act="sim-reset">Repetir</button><button class="btn btn-soft btn-sm" type="button" data-act="sim-other">Escolher outro</button></div></div>
       </div>
       <div id="sm-resumo">${simResumoHTML()}</div>
       ${items.map(({ key, it, g, gi }) => {
@@ -3963,7 +4010,7 @@
     const a = document.getElementById("sim-total"), b = document.getElementById("sim-detail"), r = document.getElementById("ring-fg"), gd = document.getElementById("sim-grade");
     if (a) a.textContent = tot.total;
     if (gd) gd.textContent = (tot.total / 10).toFixed(1).replace(".", ",") + " valores";
-    if (b) b.textContent = `Obrigatórios: ${tot.obrig} · 3 melhores opcionais: ${tot.best3}`;
+    if (b) b.textContent = simDet(tot);
     if (r) r.setAttribute("stroke-dashoffset", RING_C * (1 - tot.total / 200));
     const rs = document.getElementById("sm-resumo"), nt = document.getElementById("sim-nota"); if (rs && !$(".sm-prog .typing", rs)) rs.innerHTML = simResumoHTML(); if (nt) nt.textContent = simNotaTxt();
     saveSimHist();
@@ -3993,7 +4040,7 @@
     const linha = (n, v, m, i) => `<li style="--w:${m ? v / m : 0};--i:${i}"><span>${n}</span><i></i><b>${v}<small>/${m}</small></b></li>`;
     /* o que rende mais pontos: itens obrigatórios onde se perdeu mais */
     const perdas = simItems().map(({ key, it, gi }) => { const m = it.cotacao || 13; let p = autoScore(it, simAns(key)); const ab = p == null; if (ab) p = (st.sim.scores && st.sim.scores[key]) || 0; return { key, it, gi, d: m - p, ab, dica: ia[key] && ((ia[key].melhorar || [])[0] || ((ia[key].subir || [])[0] || {}).o_que), vazia: !String(simAns(key).text || "").trim() }; }).filter((e) => e.it.obrigatorio && e.d > 0 && (!e.ab || ia[e.key] || wordCount(simAns(e.key).text || "") < 5)).sort((a, b) => b.d - a.d).slice(0, 3);
-    return `<div class="sm-res"><div><h3>Pontos por grupo</h3><ul class="sm-g">${linha("Grupo I", x.g[0], x.mx[0], 0)}${linha("Grupo II", x.g[1], x.mx[1], 1)}${linha("Grupo III", x.g[2], x.mx[2], 2)}${linha("3 melhores opcionais", x.opc, 39, 3)}</ul>${vazias ? `<p class="small muted">${vazias} ${vazias === 1 ? "resposta ficou" : "respostas ficaram"} em branco e ${vazias === 1 ? "conta" : "contam"} zero.</p>` : ""}</div>
+    return `<div class="sm-res"><div><h3>Pontos por grupo</h3><ul class="sm-g">${linha("Grupo I", x.g[0], x.mx[0], 0)}${linha("Grupo II", x.g[1], x.mx[1], 1)}${linha("Grupo III", x.g[2], x.mx[2], 2)}${SIM.pronto ? "" : linha("3 melhores opcionais", x.opc, 39, 3)}</ul>${vazias ? `<p class="small muted">${vazias} ${vazias === 1 ? "resposta ficou" : "respostas ficaram"} em branco e ${vazias === 1 ? "conta" : "contam"} zero.</p>` : ""}</div>
       ${falta ? `<div class="sm-cta ai-only"><h3>${feitas ? (falta === 1 ? "Falta uma resposta" : `Faltam ${falta} respostas`) : "Falta corrigir o que escreveste"}</h3><p>O Lince corrige ${falta === 1 ? "a tua resposta" : `as tuas ${falta} respostas`} com os critérios do exame e dá-te a nota final estimada.</p><button class="btn btn-primary" type="button" data-act="sim-tudo">${ic("sparkle")} Corrigir a prova toda</button><small>${temPlus() ? "" : st.sim.auto ? "Já incluído nesta prova. " : store.get("simAuto", null) ? "" : "1 prova de oferta. "}Usa até 2 correções de hoje.</small><div class="sm-prog" aria-live="polite"></div></div>`
         : perdas.length ? `<div><h3>Onde podes ganhar mais pontos</h3><ol class="sm-p">${perdas.map((e) => `<li><button type="button" data-act="sim-ir" data-key="${e.key}"><b>+${e.d}</b><span>Grupo ${gk[e.gi]}${e.gi < 2 ? `, pergunta ${esc(e.it.n)}` : ""}<small>${e.dica ? esc(e.dica) : e.ab ? (e.vazia ? "Ficou em branco. Escreve sempre alguma coisa." : "Pede a correção para veres o que falta.") : "Vê a explicação e refaz."}</small></span></button></li>`).join("")}</ol></div>` : ""}</div>`;
   }
@@ -4024,7 +4071,7 @@
     if (fez) { dele.auto = true; if (!temPlus() && !store.get("simAuto", null)) store.set("simAuto", dele.startedAt); }
     if (st.sim !== dele) return;
     saveSim(); saveSimHist();
-    if (currentView !== "simulado" || !dele.submitted) return;
+    if (!["simulado", "testes-prontos"].includes(currentView) || !dele.submitted) return;
     renderSimResults(); enhance(app);
     const novo = simTotal().total, el = document.getElementById("sim-total"), rg = document.getElementById("ring-fg");
     if (!REDUCED && el && novo !== antes) { el.textContent = antes; sobe(el, novo, 1300); if (rg) { rg.style.transition = "none"; rg.setAttribute("stroke-dashoffset", RING_C * (1 - antes / 200)); rg.getBoundingClientRect(); rg.style.transition = ""; rg.setAttribute("stroke-dashoffset", RING_C * (1 - novo / 200)); } }
@@ -5332,8 +5379,13 @@
       case "ask-about": ssSet("n20:ask", `Tenho uma dúvida sobre ${a.dataset.topic}: `); break;
       case "suggest": sendChat(a.dataset.q); break;
       case "chat-clear": st.chat = []; store.set("chat", []); renderTutor(); break;
+      case "pronto-ano": st.prontoAno = a.dataset.v; renderProntos(); enhance(app); break;
       case "sim-start": {
-        SIM = SIMS.find((x) => x.id === a.dataset.id) || SIMS[0];
+        if (st.sim && !st.sim.submitted && st.sim.id !== a.dataset.id && !a.dataset.ok && Object.keys(st.sim.answers || {}).length) {
+          openModal(`<h3>Tens uma prova a meio</h3><p class="muted" style="font-weight:600">«${esc(SIM.titulo)}» ainda não foi entregue. Se começares outra, essas respostas perdem-se.</p><div class="row"><button class="btn btn-primary" type="button" data-act="sim-start" data-id="${esc(a.dataset.id)}" data-ok="1">Começar a nova</button><button class="btn btn-ghost" type="button" data-act="modal-close">Voltar</button></div>`); break;
+        }
+        if (a.dataset.ok) closeModal();
+        clearInterval(timerInt); SIM = provaDe(a.dataset.id); if (SIM.pronto && !temPlus()) break;
         st.sim = { id: SIM.id, startedAt: Date.now(), submitted: false, answers: {}, scores: {} }; saveSim(); renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); break;
       }
       case "sim-other": st.sim = null; saveSim(); renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); break;
@@ -5349,7 +5401,7 @@
         break;
       }
       case "sim-reset":
-        openModal(`<h3>Repetir este simulado?</h3><p class="muted" style="font-weight:600">As respostas e cotações atuais são apagadas e o tempo começa de novo.</p><div class="row"><button class="btn btn-primary" data-act="sim-reset-ok" type="button">Repetir</button><button class="btn btn-ghost" data-act="modal-close" type="button">Cancelar</button></div>`);
+        openModal(`<h3>Repetir esta prova?</h3><p class="muted" style="font-weight:600">As respostas e cotações atuais são apagadas e o tempo começa de novo.</p><div class="row"><button class="btn btn-primary" data-act="sim-reset-ok" type="button">Repetir</button><button class="btn btn-ghost" data-act="modal-close" type="button">Cancelar</button></div>`);
         break;
       case "sim-reset-ok": {
         closeModal(); const id = SIM.id;

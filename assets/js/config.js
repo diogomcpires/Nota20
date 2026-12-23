@@ -41,6 +41,8 @@ window.N20_CONFIG = {
   /* link a 24,99 €: entra sozinho quando acabar o PROMO_FIM (ver o fim deste ficheiro) */
   PAYMENT_LINK_DEPOIS: "https://buy.stripe.com/dRmcN4fse0tK377e284c80b",
   /* plano mensal (subscrição na Stripe). Vazio = não aparece. */
+  PLUS_LINK: "",             /* link de pagamento do Nota20+ (vazio: aparece «quase a chegar») */
+  PLUS_PRECO: "39,99 €",
   PAYMENT_LINK_MES: "https://buy.stripe.com/dRmeVca7U5O40YZ5vC4c80a",
   PRECO_MES: "6,99 €",
   /* Mensalidades por partes. Cada parte só aparece quando tiver o link de pagamento do Stripe.
