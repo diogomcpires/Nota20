@@ -43,6 +43,9 @@ window.N20_CONFIG = {
   /* Nota20+: o preço e o link de janeiro mudam sozinhos para os de fevereiro (ver o fim deste ficheiro) */
   PLUS_LINK: "https://buy.stripe.com/7sYcN4fse1xO2330bi4c80c",
   PLUS_PRECO: "39,99 €",
+  /* quem já tem o Completo só paga a diferença (o servidor recusa quem não o tiver) */
+  PLUS_SUBIR_LINK: "https://buy.stripe.com/bJe9AS5RE3FW5ff8HO4c80e",
+  PLUS_SUBIR: "20 €",
   PLUS_FIM: "2027-01-31T23:59:59",
   PLUS_DEPOIS: "49,99 €",
   PLUS_LINK_DEPOIS: "https://buy.stripe.com/7sYdR84NA7Wc6jj9LS4c80d",

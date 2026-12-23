@@ -3847,9 +3847,10 @@
   const folhaCab = (t) => `<div class="tp-cab"><div><b>Teste de Português</b><span>${esc(t.ano)} ano</span></div><p><span>Nome</span><i></i><span>N.º</span><i class="c"></i></p><p><span>Data</span><i class="c"></i><span>Classificação</span><i></i></p></div>`;
   /* quem já pagou o Completo não paga o Nota20+ por inteiro: fala connosco */
   const jaCompleto = () => planoAtual() === "completo" && !temPlus();
+  const plusLink = () => jaCompleto() && C.PLUS_SUBIR_LINK ? C.PLUS_SUBIR_LINK : C.PLUS_LINK;
   function plusBotao(txt) {
     if (!C.PLUS_LINK) return "";
-    if (jaCompleto()) return `<p class="tp-breve"><b>Já tens o Completo.</b> Escreve-nos para passares para o Nota20+ sem pagares tudo outra vez.</p><a class="btn btn-ouro" href="mailto:${esc(C.CONTACTO_EMAIL)}?subject=${encodeURIComponent("Passar para o Nota20+")}">Quero passar para o Nota20+</a>`;
+    if (jaCompleto()) return C.PLUS_SUBIR_LINK ? `<a class="btn btn-ouro" href="${esc(payHref(C.PLUS_SUBIR_LINK, true))}" rel="noopener" data-buy data-plus>Passar para o Nota20+ por ${esc(C.PLUS_SUBIR)}</a><p class="tp-pag">Já tens o Completo, por isso só pagas isto. Pagamento único, até ${esc(C.ACESSO_ATE)}.</p>` : `<p class="tp-breve"><b>Já tens o Completo.</b> Escreve-nos para passares para o Nota20+ sem pagares tudo outra vez.</p><a class="btn btn-ouro" href="mailto:${esc(C.CONTACTO_EMAIL)}?subject=${encodeURIComponent("Passar para o Nota20+")}">Quero passar para o Nota20+</a>`;
     return `<a class="btn btn-ouro" href="${esc(payHref(C.PLUS_LINK))}" rel="noopener" data-buy data-plus>${txt || "Ter o Nota20+"} por ${esc(C.PLUS_PRECO)}</a><p class="tp-pag">Pagamento único, até ${esc(C.ACESSO_ATE)}.${C.PLUS_DEPOIS ? ` Em fevereiro passa para ${esc(C.PLUS_DEPOIS)}.` : ""}</p>`;
   }
   function plusCaixa(q) {
@@ -3860,7 +3861,7 @@
     if (!C.PLUS_LINK) return "";
     return `<section class="px" id="nota20-plus"><div class="px-t"><h3>Nota20<b>+</b></h3><p>Tudo o que há no Completo. E mais.</p>
         <ul><li><b>Testes prontos</b> do 10.º ao 12.º, com nota e correção</li><li><b>10 folhas por foto, por dia</b>, corrigidas pelo Lince</li><li><b>A prova inteira corrigida</b> de uma vez, em todos os simulados</li></ul></div>
-      <div class="px-p">${temPlus() ? `<span class="plan-teu">${ic("check")} O teu plano</span><a class="btn btn-ouro" href="#testes-prontos">Abrir os testes</a>` : jaCompleto() ? plusBotao() : `<div class="px-v">${esc(C.PLUS_PRECO)}</div>${plusBotao("Comprar")}<a class="px-l" href="#testes-prontos">Espreitar os testes</a>`}</div></section>`;
+      <div class="px-p">${temPlus() ? `<span class="plan-teu">${ic("check")} O teu plano</span><a class="btn btn-ouro" href="#testes-prontos">Abrir os testes</a>` : `<div class="px-v">${esc(jaCompleto() && C.PLUS_SUBIR_LINK ? C.PLUS_SUBIR : C.PLUS_PRECO)}</div>${plusBotao("Comprar")}<a class="px-l" href="#testes-prontos">Espreitar os testes</a>`}</div></section>`;
   }
   /* página de venda por baixo dos cadernos: o que ganha, o preço e uma ação */
   function plusVenda() {
@@ -5183,15 +5184,15 @@
     ssSet("n20:pos-compra", ""); ssSet("n20:pos-login", ""); ssSet("n20:pos-mes", "");
     const modC = pend && pend.mod ? MODS.find((m) => m.id === pend.mod && m.link) : null;
     const plus = !!(pend && pend.plus && C.PLUS_LINK);
-    if (plus && !temPlus() && pagoTudo() && planoAtual() === "completo") { location.hash = "#precos"; route(); return; } /* já tem o Completo: não paga o Nota20+ por inteiro */
+    if (plus && jaCompleto() && !C.PLUS_SUBIR_LINK) { location.hash = "#precos"; route(); return; } /* já tem o Completo: não paga o Nota20+ por inteiro */
     if (plus ? temPlus() : pagoTudo() || (modC && modAtivo(modC.id))) {
       toast(`<span class="tl">${lince()}</span><div><b>Já tens este plano ativo</b><span>Não precisas de pagar outra vez. Bom estudo!</span></div>`, 5000);
       route(); return;
     }
-    const lk = plus ? C.PLUS_LINK : modC ? modC.link : pend && pend.mes && C.PAYMENT_LINK_MES ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
+    const lk = plus ? plusLink() : modC ? modC.link : pend && pend.mes && C.PAYMENT_LINK_MES ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
     if (!lk) { route(); return; }
     const pc = parceiroAtivo(); AOVIVO.checkout(pc ? pc.codigo : "");
-    ssSet("n20:quer-plus", plus ? "1" : ""); guardaPartes(); location.href = payHref(lk, !!modC);
+    ssSet("n20:quer-plus", plus ? "1" : ""); guardaPartes(); location.href = payHref(lk, !!modC || lk === C.PLUS_SUBIR_LINK);
   }
   document.addEventListener("click", (ev) => {
     /* link para a página onde já estás (ex.: «Desbloquear» com #precos já na barra): o browser não muda nada, por isso vamos lá à mão */
@@ -5202,7 +5203,7 @@
       GC.event("comprar-clique");
       const cod = () => { const pc = parceiroAtivo(); return pc ? pc.codigo : ""; };
       const modC = buy.dataset.mod ? MODS.find((m) => m.id === buy.dataset.mod) : null;
-      const lk = modC ? modC.link : buy.hasAttribute("data-plus") ? C.PLUS_LINK : buy.hasAttribute("data-mes") ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
+      const lk = modC ? modC.link : buy.hasAttribute("data-plus") ? plusLink() : buy.hasAttribute("data-mes") ? C.PAYMENT_LINK_MES : C.PAYMENT_LINK;
       if (buy.hasAttribute("data-plus")) GC.event("comprar-plus-clique");
       if (modC) GC.event("comprar-parte-clique", { parte: modC.id });
       if (buy.hasAttribute("data-mes")) GC.event("comprar-mensal-clique");
@@ -5214,7 +5215,7 @@
         return;
       }
       ssSet("n20:quer-plus", buy.hasAttribute("data-plus") ? "1" : "");
-      guardaPartes(); buy.href = payHref(lk, !!modC);
+      guardaPartes(); buy.href = payHref(lk, !!modC || lk === C.PLUS_SUBIR_LINK);
       AOVIVO.checkout(cod());
     }
     if (ev.target.closest("a[data-pack]")) AOVIVO.pack();
