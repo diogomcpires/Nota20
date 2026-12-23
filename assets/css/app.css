@@ -4275,3 +4275,22 @@ body:has(.tc) #ia-fab { display: none; }
 .lp .ld-b { margin: 28px 0 0; } .lp .ld-lk { align-self: center; padding: 12px 0; }
 @media (max-width: 860px) { .lp > .wrap { grid-template-columns: minmax(0, 1fr); gap: 18px; } .lp img { max-width: 320px; margin: 0 auto; } .lp h2 + p { font-size: 1.05rem; } .lp-g > div { grid-template-columns: 1fr; gap: 7px; } .lp-g i { width: 17px; } }
 @media (max-width: 860px) { .lp > .wrap > div { min-width: 0; } .lp-g > div { grid-template-columns: minmax(0, 1fr); } .lp-g dd { gap: 8px; font-size: .95rem; } .lp-g span { gap: 4px; } .lp-g i { width: 15px; height: 21px; } }
+
+/* ---------- página inicial com o azul da app ---------- */
+body.ld-on { --az: #1d4fd8; --az2: #163fb0; --cla: #dde7ff; }
+[data-theme="dark"] body.ld-on, body.ld-on[data-theme="dark"] { --az: #173a9c; --az2: #122e7d; }
+body.ld-on .top { background: var(--az); border-bottom-color: rgba(255, 255, 255, .2); }
+.ld-top { background: radial-gradient(52% 74% at 74% 40%, #3f76f5 0%, transparent 72%), var(--az); }
+[data-theme="dark"] .ld-top { background: var(--az); }
+body.ld-on :is(.ld-p3, .ld-fim, .ld-fixo) { background: var(--az); }
+.ld-pr .plan.main { background: var(--az); box-shadow: 0 26px 50px rgba(29, 79, 216, .24); }
+body.ld-on .px { background: var(--az); }
+.ld-t > p, .ld-volta, .ld-f span, .ld-p3 > div > p, .ld .ld-n, .ld-img figcaption, body.ld-on :is(.px-t > p, .px ul, .tp-pag) { color: var(--cla); }
+.ld-pr .plan.main :is(.plan-sub, .ancora-plan, .price small) { color: var(--cla) !important; -webkit-text-fill-color: var(--cla) !important; } .ld-pr .plan.main :is(.plan-risco i, .plan-risco s, .risco small) { color: var(--cla); }
+.ld-f, .ld-pr .plan.main ul { border-color: rgba(255, 255, 255, .28); }
+.ld-p3 .fh-tg { background: var(--az2); }
+.ld-f b, .ld-volta b, .ld-pr .plan.main .price, body.ld-on :is(.px h3 b, .px-v) { color: #ffd766; -webkit-text-fill-color: #ffd766; }
+/* fora do azul, o que era dourado passa a azul */
+.lp .btn-ouro { background: var(--az); color: #fff; box-shadow: 0 10px 24px rgba(29, 79, 216, .26); } .lp .btn-ouro:hover { color: #fff; } .lp .btn-ouro:focus-visible { outline-color: var(--az); }
+.lp-g i.s, .lp-g i.on { background: var(--az); }
+.ld .ld-p h3 i { background: var(--az); color: #fff; } .ld-br.f u { background: #7ea6ff; } .ld-lk { text-decoration-color: currentColor; } .ld-ig h3 { border-bottom-color: var(--az); }
