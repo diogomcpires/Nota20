@@ -4146,3 +4146,6 @@ body:has(.lead-pop) .promo-bar, body:has(.lead-pop) #ia-fab { visibility: hidden
 @media (max-width: 860px) { .nt-top { flex-wrap: nowrap; gap: 10px; } .nt-v { min-width: 0; } .nt-v small { font-size: .82rem; line-height: 1.25; } .nt-v span { font-size: .95rem; } .nt-seta svg { width: 24px; height: 24px; } }
 .ai-box.nt { animation: ntIn .35s ease-out both; } @keyframes ntIn { from { opacity: 0; } }
 @media (max-width: 860px) { .nt-v span { white-space: nowrap; font-size: .9rem; } }
+.fl-ex { grid-template-columns: repeat(3, 1fr); } .nt-p.x { background: #c2410c; }
+.nt-rev { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; } .nt-rev b { width: 100%; } .nt-rev a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 99px; background: var(--surface); border: 2px solid var(--line); color: var(--ink); font-weight: 700; text-decoration: none; } .nt-rev svg { width: 18px; height: 18px; color: var(--blue); }
+@media (max-width: 860px) { .fl-ex { grid-template-columns: 1fr 1fr; } .fh-tg { display: flex; } .fh-tg button { flex: 1; padding: 10px 8px; } }

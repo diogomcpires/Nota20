@@ -1135,6 +1135,7 @@
      ITENS (exercícios, itens de exame, simulado)
      ============================================================ */
   function chipsFor(item, ctx) {
+    if (item.ficha) return '<span class="chip">Gramática</span>';
     const c = [];
     /* «optn» e não «opt»: a classe .opt é das opções de resposta (senão as contas das opções ficavam trocadas) */
     if (ctx.exam) c.push(item.obrigatorio ? '<span class="chip req">Obrigatório</span>' : '<span class="chip optn">Opcional</span>');
@@ -1310,6 +1311,36 @@
       SUBIR_REGRA
     ].join("\n\n");
   }
+  const TEMAS_GRAM = ["funcoes-sintaticas", "oracoes", "coesao", "deixis", "aspeto-modalidade", "atos-ilocutorios", "palavras", "recursos-expressivos"];
+  function promptFicha(item, answer) {
+    return [
+      "És professor de Português do ensino secundário em Portugal. Corrige estas respostas de gramática com a terminologia do Dicionário Terminológico e das Aprendizagens Essenciais.",
+      "Perguntas:\n" + strip(String(item.enunciado).replace(/<br>/g, "\n")),
+      item.resolucao ? "Soluções (referência):\n" + strip(item.resolucao) : "Se as perguntas não estiverem acima, procura-as na folha do aluno.",
+      'Folha do aluno:\n"""\n' + answer + '\n"""',
+      'Responde APENAS com JSON válido, em português europeu: {"itens": [{"n": "número da pergunta", "resposta": "o que o aluno respondeu", "certa": true ou false, "correta": "resposta certa", "porque": "explicação numa frase, ligada à frase da pergunta", "tema": "um destes ou vazio: ' + TEMAS_GRAM.join(", ") + '"}], "comentario": "uma ou duas frases"}',
+      "Uma entrada por pergunta (máximo 25), pela ordem da folha. Aceita abreviaturas e formas equivalentes. Uma resposta em branco ou incompleta conta como errada. Se não souberes qual é a pergunta de uma resposta, não a incluas."
+    ].join("\n\n");
+  }
+  const fichaItens = (r) => (Array.isArray(r && r.itens) ? r.itens : []).filter((x) => x && typeof x.certa === "boolean").slice(0, 25);
+  function fichaHTML(r, key) {
+    const L = fichaItens(r), ok = L.filter((x) => x.certa), no = L.filter((x) => !x.certa), v = emValores(ok.length, L.length);
+    const temas = [...new Set(no.map((x) => x.tema).filter((t) => TEMAS_GRAM.includes(t)))].map(topicById).filter(Boolean).slice(0, 3);
+    return `<div class="ai-box nt">${antesHTML(key, v)}
+      <div class="nt-top"><div class="nt-v"><span>Nota estimada</span><b data-nota="${v}">${v}</b><small>valores · ${ok.length} de ${L.length} certas</small></div>
+        ${no.length ? `<span class="nt-seta" aria-hidden="true">${ic("arrow")}</span><div class="nt-v alvo"><span>Podes chegar a</span><b>20</b><small>se corrigires ${no.length === 1 ? "esta" : `estas ${no.length}`}</small></div>` : ""}</div>
+      ${r.comentario ? `<p style="margin:10px 0 0;font-weight:600">${esc(r.comentario)}</p>` : ""}
+      ${no.length ? `<h4 class="nt-h">O que tens de corrigir</h4><ol class="nt-l">${no.map((x) => `<li><span class="nt-p x">${esc(String(x.n || "").slice(0, 6))}</span><div><b>${esc(x.correta || "")}</b><p>${x.resposta ? `Respondeste «${esc(x.resposta)}». ` : ""}${esc(x.porque || "")}</p></div></li>`).join("")}</ol>` : `<p class="nt-antes sobe" style="margin-top:14px">${icFill("star")} Tudo certo!</p>`}
+      ${ok.length ? `<p class="small" style="margin:12px 0 0"><b>Certas:</b> ${ok.map((x) => esc(String(x.n || "").slice(0, 6))).join(", ")}</p>` : ""}
+      ${temas.length ? `<div class="nt-rev"><b>Rever a matéria</b>${temas.map((t) => `<a href="#t-${t.id}">${ic("book")} ${esc(t.titulo)}</a>`).join("")}</div>` : ""}
+      ${no.length ? `<div class="nt-acts"><button class="btn btn-primary" type="button" data-act="reescrever">${ic("pen")} Corrigir aqui</button>${fotoBtn("Fotografar outra vez", true)}</div>` : ""}
+      <p class="small muted" style="margin:12px 0 0">É uma correção da IA para treinares e pode falhar. Em caso de dúvida, confirma com o teu professor.</p></div>`;
+  }
+  function antesHTML(key, v) {
+    const ant = key ? (store.get("tentativas", {})[key] || {}).v : null; if (!Array.isArray(ant) || !ant.length) return "";
+    const u = ant[ant.length - 1];
+    return `<p class="nt-antes ${v > u ? "sobe" : ""}">${v > u ? `${icFill("star")} Subiste de ${u} para ${v} valores!` : v === u ? `Continuas nos ${v} valores. Experimenta a primeira mudança da lista.` : `Desta vez deu ${v}; antes tinhas ${u}. Compara o que mudou.`}</p>`;
+  }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
   function scoreTexto(r, n) {
     const A = clampN(r.A, 0, 10), B = clampN(r.B, 0, 10), Cc = clampN(r.C, 0, 10), CL = clampN(r.CL, 0, 14);
@@ -1321,6 +1352,7 @@
   const pontosDe = (r, item, n) => item.tipo === "texto" ? scoreTexto(r, n).total : clampN(r.pontos, 0, item.cotacao || 13);
   /* key: só no treino e na página da folha, para comparar com a tentativa anterior e reescrever */
   function aiResultHTML(r, item, n, key) {
+    if (item.ficha) return fichaHTML(r, key);
     const lists = (t, arr) => (arr && arr.length) ? `<p class="small" style="margin:10px 0 0"><b>${t}</b></p><ul>${arr.slice(0, 3).map((x) => `<li>${esc(typeof x === "string" ? x : (x.erro + " → " + x.correcao))}</li>`).join("")}</ul>` : "";
     const max = item.tipo === "texto" ? 44 : item.cotacao || 13, pts = pontosDe(r, item, n), v = emValores(pts, max);
     let falta = max - pts;
@@ -1328,9 +1360,8 @@
       .map((x) => { const p = Math.min(falta, clampN(x.pontos, 0, 10)); falta -= p; return { p, o: String(x.o_que), c: String(x.como || "") }; }).filter((x) => x.p > 0);
     const s = item.tipo === "texto" ? scoreTexto(r, n) : null;
     const alvo = pts > 0 ? emValores(pts + subir.reduce((a, x) => a + x.p, 0), max) : v;
-    const ant = key ? (store.get("tentativas", {})[key] || {}).v : null, tem = Array.isArray(ant) && ant.length > 0, u = tem ? ant[ant.length - 1] : 0;
     return `<div class="ai-box nt">
-      ${tem ? `<p class="nt-antes ${v > u ? "sobe" : ""}">${v > u ? `${icFill("star")} Subiste de ${u} para ${v} valores!` : v === u ? `Continuas nos ${v} valores. Experimenta a primeira mudança da lista.` : `Desta vez deu ${v}; antes tinhas ${u}. Compara o que mudou.`}</p>` : ""}
+      ${antesHTML(key, v)}
       <div class="nt-top"><div class="nt-v"><span>Nota estimada</span><b data-nota="${v}">${v}</b><small>valores · ${pts} de ${max} pontos</small></div>
         ${alvo > v ? `<span class="nt-seta" aria-hidden="true">${ic("arrow")}</span><div class="nt-v alvo"><span>Podes chegar a</span><b>${alvo}</b><small>com ${subir.length === 1 ? "esta mudança" : `estas ${subir.length} mudanças`}</small></div>` : ""}</div>
       ${s ? `<div class="params"><div>A<b>${s.A}</b></div><div>B<b>${s.B}</b></div><div>C<b>${s.C}</b></div><div>CL<b>${s.CL}</b></div></div>
@@ -1404,17 +1435,18 @@
     const answer = ($("textarea", el).value || "").trim();
     const slot = $(".ai-slot", el);
     const n = wordCount(answer);
-    if (n < 5) { slot.innerHTML = `<div class="fb info">Escreve primeiro a tua resposta.</div>`; return; }
+    if (n < (item.ficha ? 2 : 5)) { slot.innerHTML = `<div class="fb info">Escreve primeiro a tua resposta.</div>`; return; }
     if (!canUse("correcao")) { openPaywall(store.get("tentativas", {})[key] ? "subir" : "correcao"); return; }
     if (precisaLoginIA()) return;
     const btn = $('[data-act="ai-fix"]', el), bts = $$('[data-act="ai-fix"]', el);
     bts.forEach((b) => { b.disabled = true; });
     slot.innerHTML = `<div class="fb info"><span class="typing"><i></i><i></i><i></i></span> A corrigir com os critérios oficiais…</div>`;
     try {
-      const r = await AI.json(item.tipo === "texto" ? promptTexto(item, answer, n) : promptAberta(item, answer));
+      const r = await AI.json(item.ficha ? promptFicha(item, answer) : item.tipo === "texto" ? promptTexto(item, answer, n) : promptAberta(item, answer));
+      if (item.ficha && !fichaItens(r).length) { slot.innerHTML = `<div class="fb info">Não encontrei perguntas e respostas de gramática nesta folha. Confirma o texto e escreve o número de cada pergunta.</div>`; return; }
       slot.innerHTML = aiResultHTML(r || {}, item, n, key);
       if (r) {
-        const v = emValores(pontosDe(r, item, n), item.tipo === "texto" ? 44 : item.cotacao || 13), ant = (store.get("tentativas", {})[key] || { v: [] }).v, topo = $(".nt", slot), nb = $("[data-nota]", slot);
+        const v = item.ficha ? emValores(fichaItens(r).filter((x) => x.certa).length, fichaItens(r).length) : emValores(pontosDe(r, item, n), item.tipo === "texto" ? 44 : item.cotacao || 13), ant = (store.get("tentativas", {})[key] || { v: [] }).v, topo = $(".nt", slot), nb = $("[data-nota]", slot);
         guardaTentativa(key, v, location.hash.split("/")[0] === "#foto" ? "#foto/" + key : location.hash);
         GC.event("correcao-nota", { tentativa: ant.length + 1 });
         const vb = $(".foto-ver", el); if (vb) vb.remove();
@@ -1425,7 +1457,7 @@
       if (item.tipo === "texto" && r) { st.g3 = st.g3.concat(scoreTexto(r, n).total / 44).slice(-5); store.set("g3", st.g3); }
       consume("correcao");
       const [x, y] = centerOf(btn); addXP(5, "ai:" + key, x, y - 20);
-      packNudge("correcao");
+      setTimeout(() => { if (el.isConnected) packNudge("correcao"); }, 14000); /* primeiro o aluno lê a nota */
     } catch (e) {
       slot.innerHTML = `<div class="fb info">${erroIA(e, "correcao") || "Não foi possível corrigir agora. Tenta de novo daqui a pouco."}</div>`;
     } finally { bts.forEach((b) => { b.disabled = false; }); }
@@ -1574,16 +1606,16 @@
     ${novo ? `<section class="hv"><div class="wrap hv-g">
         <div class="hv-t">${fd ? `<span class="hv-cd">Faltam ${fd} dias para o exame</span>` : ""}
           <h1>Que nota dava o exame à tua resposta?</h1>
-          <p>Escreve à mão, tira foto e descobre. O Lince corrige com os critérios do exame de Português e mostra-te o que mudar para subir.</p>
+          <p>Literatura, gramática, leitura ou escrita: tira foto à folha e descobre. O Lince corrige com os critérios do exame e mostra-te o que mudar para subir.</p>
           <div class="hv-b"><a class="btn btn-yellow btn-shine" href="${FOTO_ON ? "#foto" : "#t-texto-opiniao/exercicios"}">${ic("camera")} Corrigir a minha folha</a><a class="hv-l" href="#diagnostico">Ou faz o diagnóstico de 2 minutos</a></div>
           <p class="hv-g1">A primeira correção é grátis, só com o teu email.</p>${madeBy("hv-made")}</div>
         ${folhaHTML()}
       </div></section>
     <section class="section hm-sec"><div class="wrap"><ol class="hv-p">
-        <li><b>Escreves no caderno</b><span>Uma pergunta nossa ou a do teu professor.</span></li>
+        <li><b>Respondes no caderno</b><span>A perguntas nossas ou às do teu professor.</span></li>
         <li><b>Tiras foto</b><span>O Lince passa a tua letra a texto e tu confirmas.</span></li>
-        <li><b>Vês a nota</b><span>Critério a critério, como no exame.</span></li>
-        <li><b>Reescreves e sobes</b><span>As mudanças vêm por ordem de pontos.</span></li></ol></div></section>` : ""}
+        <li><b>Vês a nota</b><span>E o que está mal, com a explicação.</span></li>
+        <li><b>Corriges e sobes</b><span>Primeiro o que te dá mais pontos.</span></li></ol></div></section>` : ""}
     <section class="hm-top"${novo ? " hidden" : ""}>
       <div class="wrap">
         ${novo ? ""
@@ -1674,38 +1706,47 @@
     vsaraLoop(); folhaLiga();
   }
   /* ---------- «Que nota dava o exame à tua resposta?»: folha de exemplo, cartão e página ---------- */
+  /* três exemplos, um por matéria: a mesma folha antes e depois das mudanças */
   const FOLHA = [
-    { v: 13, p: [7, 6, 7, 9], t: ["As redes sociais ", ["aproximam as pessoas", "ok"], ". ", ["Mas, no entanto,", "no"], " também têm ", ["coisas más", "no"], ", por isso devemos usá-las com medida."],
-      n: [["no", "«Mas» e «no entanto» dizem o mesmo"], ["no", "Que coisas? Falta um exemplo"]] },
-    { v: 17, p: [9, 9, 8, 12], t: ["As redes sociais aproximam as pessoas: ", ["na pandemia, muitos avós só viram os netos por videochamada", "ok"], ". No entanto, ", ["roubam-nos a conversa à mesa", "ok"], ", por isso devemos usá-las com medida."],
-      n: [["ok", "Exemplo concreto"], ["ok", "Contra-argumento claro"]] }
+    { m: "Literatura", v: [
+      { v: 11, t: ["O sujeito poético ", ["inveja a ceifeira", "ok"], " porque ela ", ["é feliz", "no"], " e ele pensa muito. ", ["É um poema triste.", "no"]], n: [["no", "Feliz porquê? Cita o poema"], ["no", "«Triste» não explica o paradoxo"]] },
+      { v: 17, t: ["O sujeito poético inveja a ceifeira, que canta sem pensar. ", ["Quer a sua «alegre inconsciência»", "ok"], ", mas ", ["sem perder a consciência disso", "ok"], ": um desejo impossível."], n: [["ok", "Citação bem escolhida"], ["ok", "Paradoxo explicado"]] }] },
+    { m: "Gramática", v: [
+      { v: 10, t: ["1. aos alunos: ", ["c. indireto", "ok"], "<br>2. que vinha: ", ["relativa", "no"], "<br>3. feliz: ", ["adjetivo", "no"], "<br>4. embora chova: ", ["concessiva", "ok"]], n: [["no", "2. «Disse que vinha»: completiva"], ["no", "3. A função é predicativo do sujeito"]] },
+      { v: 20, t: ["1. aos alunos: ", ["c. indireto", "ok"], "<br>2. que vinha: ", ["completiva", "ok"], "<br>3. feliz: ", ["pred. do sujeito", "ok"], "<br>4. embora chova: ", ["concessiva", "ok"]], n: [["ok", "4 de 4 certas"]] }] },
+    { m: "Escrita", v: [
+      { v: 13, t: ["As redes sociais ", ["aproximam as pessoas", "ok"], ". ", ["Mas, no entanto,", "no"], " também têm ", ["coisas más", "no"], ", por isso devemos usá-las com medida."], n: [["no", "«Mas» e «no entanto» dizem o mesmo"], ["no", "Que coisas? Falta um exemplo"]] },
+      { v: 17, t: ["As redes sociais aproximam as pessoas: ", ["na pandemia, muitos avós só viram os netos por videochamada", "ok"], ". No entanto, ", ["roubam-nos a conversa à mesa", "ok"], "."], n: [["ok", "Exemplo concreto"], ["ok", "Contra-argumento claro"]] }] }
   ];
-  function folhaMiolo(i) {
-    const F = FOLHA[i];
+  function folhaMiolo(m, i) {
+    const F = FOLHA[m].v[i];
     return `<p class="fh-t">${F.t.map((x) => typeof x === "string" ? x : `<mark class="${x[1]}">${x[0]}</mark>`).join("")}</p>
       <ul class="fh-n">${F.n.map(([c, x]) => `<li class="${c}">${ic(c === "ok" ? "check" : "pen")}${x}</li>`).join("")}</ul>`;
   }
   function folhaHTML() {
-    return `<div class="fh" id="folha" data-v="0"><div class="fh-p"><span class="fh-ex">Exemplo</span><div class="fh-m">${folhaMiolo(0)}</div>
-        <div class="fh-s" aria-label="Nota estimada do exemplo"><b>13</b><span>valores</span></div></div>
-      <div class="fh-tg" role="group" aria-label="Versões do exemplo"><button type="button" data-act="folha-v" data-v="0" aria-pressed="true">1.ª versão</button><button type="button" data-act="folha-v" data-v="1" aria-pressed="false">Depois de reescrever</button></div></div>`;
+    return `<div class="fh" id="folha" data-v="0"><div class="fh-p"><span class="fh-ex"><b>Exemplo</b> · <span>1.ª versão</span></span><div class="fh-m">${folhaMiolo(0, 0)}</div>
+        <div class="fh-s" aria-label="Nota estimada do exemplo"><b>${FOLHA[0].v[0].v}</b><span>valores</span></div></div>
+      <div class="fh-tg" role="group" aria-label="Exemplos por matéria">${FOLHA.map((x, k) => `<button type="button" data-act="folha-v" data-v="${k}" aria-pressed="${k === 0}">${x.m}</button>`).join("")}</div></div>`;
   }
-  function folhaVersao(d, i, auto) {
-    if (!auto) d.dataset.mexeu = "1";
-    if (+d.dataset.v === i) return;
-    d.dataset.v = i; $$("button", d).forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
-    const m = $(".fh-m", d), sc = $(".fh-s b", d);
-    d.classList.remove("on"); m.innerHTML = folhaMiolo(i);
-    if (REDUCED) { sc.textContent = FOLHA[i].v; d.classList.add("on"); return; }
-    void d.offsetWidth; d.classList.add("on"); sobe(sc, FOLHA[i].v, 800);
+  function folhaPinta(d, m, i) {
+    d.dataset.v = i; $$("button", d).forEach((b, k) => b.setAttribute("aria-pressed", String(k === m)));
+    const F = FOLHA[m].v[i], sc = $(".fh-s b", d);
+    $(".fh-ex span", d).textContent = i ? "depois das mudanças" : "1.ª versão";
+    d.classList.remove("on"); $(".fh-m", d).innerHTML = folhaMiolo(m, i);
+    if (REDUCED) { sc.textContent = F.v; d.classList.add("on"); return; }
+    void d.offsetWidth; d.classList.add("on"); if (!i) sc.textContent = "0"; sobe(sc, F.v, 800);
+  }
+  let folhaT = null;
+  /* mostra a 1.ª versão e, a seguir, a versão melhorada; sozinha, passa pelas três matérias uma vez */
+  function folhaVersao(d, m, auto) {
+    clearTimeout(folhaT); if (!auto) d.dataset.mexeu = "1";
+    folhaPinta(d, m, 0);
+    folhaT = setTimeout(() => { if (!d.isConnected) return; folhaPinta(d, m, 1); if (auto && m < FOLHA.length - 1) folhaT = setTimeout(() => { if (d.isConnected && !d.dataset.mexeu) folhaVersao(d, m + 1, true); }, 3600); }, 3200);
   }
   function folhaLiga() {
     const d = document.getElementById("folha"); if (!d) return;
     if (REDUCED || !("IntersectionObserver" in window)) { d.classList.add("on"); return; }
-    const o = new IntersectionObserver((es) => {
-      if (!es[0].isIntersecting) return; o.disconnect(); d.classList.add("on");
-      setTimeout(() => { if (d.isConnected && !d.dataset.mexeu) folhaVersao(d, 1, true); }, 3800);
-    }, { threshold: 0.4 });
+    const o = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; o.disconnect(); if (!d.dataset.mexeu) folhaVersao(d, 0, true); }, { threshold: 0.4 });
     o.observe(d);
   }
   /* cartão para quem já usa a app: lembra a última nota e convida a passá-la */
@@ -1714,39 +1755,50 @@
     const T = store.get("tentativas", {}), k = Object.keys(T).filter((x) => T[x].v && T[x].v.length).sort((a, b) => T[b].d - T[a].d)[0], u = k ? T[k].v[T[k].v.length - 1] : null;
     const volta = u !== null && u < 20;
     return `<a class="fc rv" href="${volta ? esc(T[k].h || "#foto") : "#foto"}"><span class="fc-n" aria-hidden="true"><b>${volta ? u : 13}</b>${ic("arrow")}<b>${volta ? "?" : 17}</b></span>
-      <span class="fc-t"><b>${volta ? `A tua última resposta teve ${u} valores` : "Que nota dava o exame à tua resposta?"}</b><small>${volta ? "Reescreve com as mudanças do Lince e vê quanto sobes." : "Tira foto à folha e vê a nota e o que mudar para subir."}</small></span>
+      <span class="fc-t"><b>${volta ? `A tua última resposta teve ${u} valores` : "Que nota dava o exame à tua resposta?"}</b><small>${volta ? "Muda o que o Lince apontou e vê quanto sobes." : "Literatura, gramática, leitura ou escrita: tira foto à folha e vê a nota."}</small></span>
       <span class="btn btn-yellow btn-sm">${ic("camera")} ${volta ? "Tentar subir" : "Fotografar folha"}</span></a>`;
   }
   const FOLHA_EX = [
-    ["foto-meu", "pen", "A minha pergunta", "Do teste, do manual ou do professor"],
-    ["t-texto-opiniao-4", "type", "Texto de opinião", "Usar IA nos trabalhos de casa"],
-    ["t-apreciacao-critica-5", "file", "Apreciação crítica", "Um cartoon sobre telemóveis à mesa"],
-    ["t-os-maias-1", "book", "Resposta curta", "Os Maias: Carlos e Eusebiozinho"]
+    ["foto-meu", "camera", "A minha folha", "Do teste, do manual ou do professor"],
+    ["t-pessoa-ortonimo-9", "book", "Literatura", "Fernando Pessoa: sentir e pensar"],
+    ["foto-gram", "layers", "Gramática", "5 perguntas de funções e orações"],
+    ["foto-leit", "file", "Leitura", "Um texto curto e uma pergunta"],
+    ["t-texto-opiniao-4", "pen", "Texto de opinião", "Usar IA nos trabalhos de casa"],
+    ["t-apreciacao-critica-5", "type", "Apreciação crítica", "Um cartoon sobre telemóveis à mesa"]
   ];
-  const TIPOS_MEU = { curta: ["Resposta curta", { tipo: "aberta", cotacao: 13 }], opiniao: ["Texto de opinião", { tipo: "texto", cotacao: 44, generoAlvo: "texto de opinião" }], critica: ["Apreciação crítica", { tipo: "texto", cotacao: 44, generoAlvo: "apreciação crítica" }] };
+  const FOLHA_IT = {
+    "foto-gram": { tipo: "aberta", ficha: true, enunciado: "Responde no caderno, com o número de cada pergunta.<br>1. Indica a função sintática de «aos alunos» em «O professor entregou os testes aos alunos.»<br>2. Indica a função sintática de «feliz» em «O João está feliz.»<br>3. Classifica a oração «que o teste era difícil» em «A Ana disse que o teste era difícil.»<br>4. Classifica a oração «embora chovesse» em «Fomos à praia, embora chovesse.»<br>5. Indica o processo de formação da palavra «guarda-chuva».",
+      criterios: [], resolucao: "1. complemento indireto. 2. predicativo do sujeito. 3. oração subordinada substantiva completiva. 4. oração subordinada adverbial concessiva. 5. composição." },
+    "foto-leit": { tipo: "aberta", cotacao: 13, texto: "<p>Diz-se que as bibliotecas estão a morrer. Entro na da minha rua às seis da tarde e não encontro uma cadeira livre. Há quem estude, quem leia o jornal, quem venha só pelo aquecimento. Uma senhora ensina o neto a procurar um livro na estante, sem telemóvel, com o dedo a correr pelas lombadas. Se isto é morrer, gostava que muitas coisas morressem assim.</p>",
+      enunciado: "Explica a posição do autor sobre o futuro das bibliotecas e a função da ironia na última frase.",
+      criterios: ["O autor discorda da ideia de que as bibliotecas estão a morrer.", "Prova-o com o que observa: a sala cheia e os usos variados do espaço.", "A ironia da última frase inverte o sentido de «morrer» e reforça a crítica a quem faz essa afirmação."],
+      resolucao: "O autor contesta a ideia de que as bibliotecas estão a desaparecer. Opõe-lhe a sua experiência: a sala cheia, com pessoas que estudam, leem ou apenas se abrigam. Na última frase, usa «morrer» ironicamente, para mostrar que o que descreve é, afinal, um sinal de vida." }
+  };
+  const TIPOS_MEU = { curta: ["Literatura ou leitura", { tipo: "aberta", cotacao: 13 }], gramatica: ["Gramática", { tipo: "aberta", ficha: true }], opiniao: ["Texto de opinião", { tipo: "texto", cotacao: 44, generoAlvo: "texto de opinião" }], critica: ["Apreciação crítica", { tipo: "texto", cotacao: 44, generoAlvo: "apreciação crítica" }] };
   function renderFoto() {
     const k = decodeURIComponent(location.hash).split("/")[1] || "", sel = FOLHA_EX.some((x) => x[0] === k) ? k : "";
     const meu = store.get("fotoMeu", null);
     let it = null;
-    if (sel === "foto-meu") { if (meu && meu.en && TIPOS_MEU[meu.t]) it = { ...TIPOS_MEU[meu.t][1], enunciado: esc(meu.en).replace(/\n/g, "<br>"), criterios: [], resolucao: "" }; }
+    if (sel === "foto-meu") { if (meu && TIPOS_MEU[meu.t] && (meu.en || meu.t === "gramatica")) it = { ...TIPOS_MEU[meu.t][1], enunciado: esc(meu.en || "As perguntas estão na minha folha.").replace(/\n/g, "<br>"), criterios: [], resolucao: "" }; }
+    else if (FOLHA_IT[sel]) it = FOLHA_IT[sel];
     else if (sel) { const e = itemIndex().get(sel); it = e && e.item; }
     const form = sel === "foto-meu" && !it;
     if (it) reg(sel, it, { folha: true });
     app.innerHTML = `<div class="wrap fl" style="padding-bottom:60px">
-      <div class="page-head"><h1>Que nota dava o exame à tua resposta?</h1><p>Tira foto à tua folha. O Lince lê a tua letra, dá-te a nota pelos critérios do exame e diz-te o que mudar para subir.</p></div>
+      <div class="page-head"><h1>Que nota dava o exame à tua resposta?</h1><p>Serve para toda a matéria: literatura, gramática, leitura e escrita. Tira foto à folha, vê a nota e o que mudar para subir.</p></div>
       <h2 class="fl-h">O que vais corrigir?</h2>
       <div class="fl-ex">${FOLHA_EX.map(([x, i, t, d]) => `<a href="#foto/${x}" ${x === sel ? 'aria-current="true"' : ""}><i>${ic(i)}</i><b>${t}</b><small>${d}</small></a>`).join("")}</div>
-      <div id="q-passo" class="fl-passo">${form ? `<form class="card form" id="meu-form"><h2 class="fl-h">Qual é a pergunta?</h2>
-          <label class="lbl" for="meu-en">Escreve ou cola o enunciado</label><textarea id="meu-en" rows="4" maxlength="3000" required placeholder="Ex.: Explica a importância do episódio do Velho do Restelo.">${esc((meu && meu.en) || "")}</textarea>
-          <fieldset class="fl-tipo"><legend>Que tipo de resposta é?</legend>${Object.entries(TIPOS_MEU).map(([v, [t]], i) => `<label><input type="radio" name="meu-t" value="${v}" ${i === 0 ? "checked" : ""}><span>${t}</span></label>`).join("")}</fieldset>
+      <div id="q-passo" class="fl-passo">${form ? `<form class="card form" id="meu-form"><fieldset class="fl-tipo"><legend>De que matéria é a tua folha?</legend>${Object.entries(TIPOS_MEU).map(([v, [t]], i) => `<label><input type="radio" name="meu-t" value="${v}" ${i === 0 ? "checked" : ""}><span>${t}</span></label>`).join("")}</fieldset>
+          <label class="lbl" for="meu-en">Qual é a pergunta?</label><textarea id="meu-en" rows="4" maxlength="3000" placeholder="Ex.: Explica a importância do episódio do Velho do Restelo.">${esc((meu && meu.en) || "")}</textarea>
+          <p class="small muted" style="margin:0;font-weight:600">Na gramática, se as perguntas já estiverem na folha, podes deixar em branco.</p>
           <button class="btn btn-primary" type="submit">Continuar ${ic("arrow")}</button></form>`
         : it ? `${sel === "foto-meu" ? `<button class="btn btn-soft btn-sm" type="button" id="meu-outra">${ic("pen")} Mudar a pergunta</button>` : ""}${renderItem(it, sel, "1", { folha: true })}` : ""}</div>
-      ${it || form ? "" : `<div class="fl-dem">${folhaHTML()}<div><h2 class="fl-h">Do 13 para o 17, com duas mudanças</h2><p>A seguir à nota, vês as mudanças que valem mais pontos. Reescreves, voltas a pedir a correção e a app diz-te quanto subiste.</p><p class="small muted">Grátis: 1 foto e 1 correção, só com o teu email. A foto não fica guardada.</p></div></div>`}
+      ${it || form ? "" : `<div class="fl-dem">${folhaHTML()}<div><h2 class="fl-h">Vês a nota, mudas e sobes</h2><p>Nos textos e nas respostas, o Lince mostra-te as mudanças que valem mais pontos. Na gramática, vês o que está mal, a resposta certa e porquê. Depois voltas a tentar e a app diz-te quanto subiste.</p><p class="small muted">Grátis: 1 foto e 1 correção, só com o teu email. A foto não fica guardada.</p></div></div>`}
     </div>`;
     const fm = document.getElementById("meu-form"), ot = document.getElementById("meu-outra");
     if (fm) fm.addEventListener("submit", (e) => {
-      e.preventDefault(); const en = $("#meu-en").value.trim(); if (en.length < 8) { $("#meu-en").focus(); return; }
-      const m = { en, t: fm.elements["meu-t"].value }, T = store.get("tentativas", {}); delete T["foto-meu"]; store.set("tentativas", T);
+      e.preventDefault(); const en = $("#meu-en").value.trim(), tp = fm.elements["meu-t"].value; if (en.length < 8 && tp !== "gramatica") { $("#meu-en").focus(); toast("Escreve primeiro a pergunta, para o Lince saber o que avaliar.", 3500); return; }
+      const m = { en, t: tp }, T = store.get("tentativas", {}); delete T["foto-meu"]; store.set("tentativas", T);
       store.set("fotoMeu", m); saveDraft("foto-meu", ""); GC.event("folha-minha"); route();
     });
     if (ot) ot.addEventListener("click", () => { store.set("fotoMeu", { ...meu, t: "" }); route(); });
@@ -3872,10 +3924,10 @@
     const x = simPorGrupo(), falta = simPorFazer().length, ia = (st.sim && st.sim.ia) || {}, feitas = Object.keys(ia).length, vazias = simAbertas().filter(({ key }) => wordCount(simAns(key).text || "") < 5).length;
     const linha = (n, v, m, i) => `<li style="--w:${m ? v / m : 0};--i:${i}"><span>${n}</span><i></i><b>${v}<small>/${m}</small></b></li>`;
     /* o que rende mais pontos: itens obrigatórios onde se perdeu mais */
-    const perdas = simItems().map(({ key, it, gi }) => { const m = it.cotacao || 13; let p = autoScore(it, simAns(key)); const ab = p == null; if (ab) p = (st.sim.scores && st.sim.scores[key]) || 0; return { key, it, gi, d: m - p, ab, dica: ia[key] && (ia[key].melhorar || [])[0] }; }).filter((e) => e.it.obrigatorio && e.d > 0 && (!e.ab || ia[e.key] || wordCount(simAns(e.key).text || "") < 5)).sort((a, b) => b.d - a.d).slice(0, 3);
+    const perdas = simItems().map(({ key, it, gi }) => { const m = it.cotacao || 13; let p = autoScore(it, simAns(key)); const ab = p == null; if (ab) p = (st.sim.scores && st.sim.scores[key]) || 0; return { key, it, gi, d: m - p, ab, dica: ia[key] && ((ia[key].melhorar || [])[0] || ((ia[key].subir || [])[0] || {}).o_que), vazia: !String(simAns(key).text || "").trim() }; }).filter((e) => e.it.obrigatorio && e.d > 0 && (!e.ab || ia[e.key] || wordCount(simAns(e.key).text || "") < 5)).sort((a, b) => b.d - a.d).slice(0, 3);
     return `<div class="sm-res"><div><h3>Pontos por grupo</h3><ul class="sm-g">${linha("Grupo I", x.g[0], x.mx[0], 0)}${linha("Grupo II", x.g[1], x.mx[1], 1)}${linha("Grupo III", x.g[2], x.mx[2], 2)}${linha("3 melhores opcionais", x.opc, 39, 3)}</ul>${vazias ? `<p class="small muted">${vazias} ${vazias === 1 ? "resposta ficou" : "respostas ficaram"} em branco e ${vazias === 1 ? "conta" : "contam"} zero.</p>` : ""}</div>
       ${falta ? `<div class="sm-cta ai-only"><h3>${feitas ? (falta === 1 ? "Falta uma resposta" : `Faltam ${falta} respostas`) : "Falta corrigir o que escreveste"}</h3><p>O Lince corrige ${falta === 1 ? "a tua resposta" : `as tuas ${falta} respostas`} com os critérios do exame e dá-te a nota final estimada.</p><button class="btn btn-primary" type="button" data-act="sim-tudo">${ic("sparkle")} Corrigir a prova toda</button><small>${temPlus() ? "" : st.sim.auto ? "Já incluído nesta prova. " : store.get("simAuto", null) ? "" : "1 prova de oferta. "}Usa até 2 correções de hoje.</small><div class="sm-prog" aria-live="polite"></div></div>`
-        : perdas.length ? `<div><h3>Onde podes ganhar mais pontos</h3><ol class="sm-p">${perdas.map((e) => `<li><button type="button" data-act="sim-ir" data-key="${e.key}"><b>+${e.d}</b><span>Grupo ${gk[e.gi]}${e.gi < 2 ? `, pergunta ${esc(e.it.n)}` : ""}<small>${e.dica ? esc(e.dica) : e.ab ? "Ficou em branco. Escreve sempre alguma coisa." : "Vê a explicação e refaz."}</small></span></button></li>`).join("")}</ol></div>` : ""}</div>`;
+        : perdas.length ? `<div><h3>Onde podes ganhar mais pontos</h3><ol class="sm-p">${perdas.map((e) => `<li><button type="button" data-act="sim-ir" data-key="${e.key}"><b>+${e.d}</b><span>Grupo ${gk[e.gi]}${e.gi < 2 ? `, pergunta ${esc(e.it.n)}` : ""}<small>${e.dica ? esc(e.dica) : e.ab ? (e.vazia ? "Ficou em branco. Escreve sempre alguma coisa." : "Pede a correção para veres o que falta.") : "Vê a explicação e refaz."}</small></span></button></li>`).join("")}</ol></div>` : ""}</div>`;
   }
   async function simTudo() {
     const b = $('[data-act="sim-tudo"]'), pr = $(".sm-prog"); if (!b || b.disabled) return;
