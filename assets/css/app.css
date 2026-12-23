@@ -4294,3 +4294,5 @@ body.ld-on .px { background: var(--az); }
 .lp .btn-ouro { background: var(--az); color: #fff; box-shadow: 0 10px 24px rgba(29, 79, 216, .26); } .lp .btn-ouro:hover { color: #fff; } .lp .btn-ouro:focus-visible { outline-color: var(--az); }
 .lp-g i.s, .lp-g i.on { background: var(--az); }
 .ld .ld-p h3 i { background: var(--az); color: #fff; } .ld-br.f u { background: #7ea6ff; } .ld-lk { text-decoration-color: currentColor; } .ld-ig h3 { border-bottom-color: var(--az); }
+.ld-t > p.ld-27 { margin: 0 0 16px; color: #ffd766; font-weight: 700; font-size: 1.12rem; line-height: 1.3; }
+@media (max-width: 860px) { .ld-t > p.ld-27 { font-size: 1rem; margin-bottom: 12px; } }
