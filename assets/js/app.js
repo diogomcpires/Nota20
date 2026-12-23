@@ -169,6 +169,7 @@
         for (const r of ms || []) if (!modAte[r.modulo] || Date.parse(r.ate) > Date.parse(modAte[r.modulo])) modAte[r.modulo] = r.ate;
         store.set("modulos", modAte);
       }
+      precosAtualiza();
     }
     /* teste grátis de 7 dias do Completo (uma vez por conta) */
     async function ativarTeste() {
@@ -390,6 +391,9 @@
       ${packLinha("on-dark")}
     </div>`;
   }
+  /* em que plano está quem vê os preços: os preços aparecem a toda a gente, adaptados a cada caso */
+  const planoAtual = () => { if (!unlocked()) return "gratis"; if (convAtivo()) return "teste"; return CONTA.perfil && CONTA.perfil.plano === "mensal" ? "mensal" : "completo"; };
+  const semPlanoPago = () => { const p = planoAtual(); return p === "gratis" || p === "teste"; };
   /* link de pagamento com a conta: a Stripe devolve o id e o email no webhook */
   /* oferta de saída: quem vê os preços 2 vezes sem comprar recebe −10% durante 48 h (uma vez) */
   const saidaAte = () => +store.get("saidaAte", 0) || 0;
@@ -555,7 +559,7 @@
       ${!CONTA.on ? `<div class="card"><p style="margin:0">As contas ainda não estão disponíveis.</p></div>`
         : u ? `<div class="card conta-card">
             <p><b>Email</b><span>${esc(u.email || "")}</span></p>
-            <p><b>Plano</b><span>${p && p.plano === "mensal" && unlocked() ? '<span class="chip free">Mensal</span> renova todos os meses' : p && p.plano === "completo" ? '<span class="chip free">Completo</span>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
+            <p><b>Plano</b><span>${p && p.plano === "mensal" && unlocked() ? '<span class="chip free">Mensal</span> renova todos os meses · <a href="#precos">ver preços</a>' : p && p.plano === "completo" ? '<span class="chip free">Completo</span> <a href="#precos">ver preços</a>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
             <p><b>Progresso</b><span>${CONTA.ultima ? `guardado às ${esc(fmtData(CONTA.ultima))}` : "guardado automaticamente"} · ${st.xp} XP</span></p>
             <div class="row mt"><button class="btn btn-ghost btn-sm" type="button" data-act="conta-guardar">Guardar agora</button><button class="btn btn-soft btn-sm" type="button" data-act="conta-sair">Sair</button></div>
             <div class="row mt"><button class="btn btn-yellow btn-sm" type="button" data-act="ir-avaliar">⭐ Avaliar a Nota20</button></div>
@@ -636,7 +640,7 @@
   ];
   let fvN = Math.floor(Math.random() * 6);
   const fraseVenda = () => { const L = FRASES_VENDA(); return L[(fvN++) % L.length]; };
-  const fvHTML = (cls = "") => unlocked() ? "" : `<span class="fv ${cls}">${icFill("bolt")}${esc(fraseVenda())}</span>`;
+  const fvHTML = (cls = "") => !semPlanoPago() ? "" : `<span class="fv ${cls}">${icFill("bolt")}${esc(fraseVenda())}</span>`;
   function porDia() {
     const d = diasExame();
     if (!d || !precoNum) return "";
@@ -1053,7 +1057,7 @@
     clearInterval(promoInt);
     /* teste grátis / convite a decorrer: «faltam X dias» (tem prioridade sobre a faixa de lançamento) */
     const dt = diasTeste();
-    if (dt && onde && ssGet("n20:teste-x") !== hojeISO()) {
+    if (dt && onde && hv !== "precos" && ssGet("n20:teste-x") !== hojeISO()) {
       if (!bar) { bar = document.createElement("div"); bar.id = "promo-bar"; bar.setAttribute("role", "region"); document.body.appendChild(bar); }
       bar.className = "promo-bar teste-bar" + (dt <= 2 ? " urg" : "");
       bar.setAttribute("aria-label", "Teste grátis do plano Completo");
@@ -1607,12 +1611,7 @@
       </div>
     </section>
 
-    ${unlocked() ? "" : `<section class="section" id="precos">
-      <div class="wrap">
-        <div class="section-head center rv"><span class="eyebrow">${ic("crown", 'width="18" height="18"')} Preços</span><h2>Escolhe o teu plano.</h2><p>Começa grátis, paga uma vez até ao exame ou mês a mês. O plano Completo custa menos do que uma hora e meia de explicação.</p></div>
-        ${plansHTML()}
-      </div>
-    </section>`}
+    <section class="section" id="precos" data-pl="${planoAtual()}">${precosHTML()}</section>
 
     <section class="section" data-lead-wrap ${leadsOn() || store.get("lead", false) ? "" : "hidden"}>
       <div class="wrap">
@@ -1721,8 +1720,29 @@
     ["Serve para Português Língua Não Materna?", "Não. A Nota20 está pensada para a prova 639 (Português, 12.º ano)."]
   ];
 
+  function precosHTML() {
+    const pl = planoAtual(), d = convDias();
+    const [t, p] = {
+      gratis: ["Escolhe o teu plano.", "Começa grátis, paga uma vez até ao exame ou mês a mês. O plano Completo custa menos do que uma hora e meia de explicação."],
+      teste: ["Fica com tudo até ao exame.", `${d === 1 ? "É o último dia do teu Completo grátis" : `O teu Completo grátis acaba daqui a ${d} dias`}. Escolhe como queres continuar: o teu progresso fica guardado.`],
+      mensal: ["Tens o plano Mensal.", "Se vais estudar até ao exame, podes passar para o pagamento único."],
+      completo: ["Já tens o plano Completo.", `Está tudo desbloqueado até ${esc(C.ACESSO_ATE)}. Não tens de pagar mais nada.`]
+    }[pl];
+    return `<div class="wrap">
+        <div class="section-head center rv"><span class="eyebrow">${ic("crown", 'width="18" height="18"')} Preços</span><h2>${t}</h2><p>${p}</p></div>
+        ${plansHTML()}
+      </div>`;
+  }
+  /* o plano da conta chega depois de a página abrir: atualiza os preços se já estiverem no ecrã */
+  function precosAtualiza() {
+    if (document.getElementById("side-nav")) { const h = decodeURIComponent(location.hash.slice(1)); sideSet(h === "precos" ? "precos" : currentView); }
+    const s = document.getElementById("precos");
+    if (s && s.dataset.pl && s.dataset.pl !== planoAtual()) { s.dataset.pl = planoAtual(); s.innerHTML = precosHTML(); enhance(app); }
+  }
   function plansHTML() {
-    const pay = C.PAYMENT_LINK
+    const pl = planoAtual(), pago = pl === "completo";
+    const teu = `<span class="plan-teu">${ic("check")} O teu plano</span>`, incl = `<span class="plan-teu off">Incluído no teu plano</span>`;
+    const pay = pago ? teu : C.PAYMENT_LINK
       ? `<a class="btn btn-primary btn-shine" href="${esc(payHref())}" rel="noopener" data-buy>Comprar por ${esc(C.PRECO)} ${ic("arrow")}</a>`
       : `<button class="btn btn-primary" type="button" disabled>Pagamentos disponíveis brevemente</button>`;
     const mesHref = C.PAYMENT_LINK_MES ? esc(payHref(C.PAYMENT_LINK_MES)) : "";
@@ -1730,7 +1750,7 @@
     const mesCard = C.PAYMENT_LINK_MES ? `<div class="plan plan-mes rv">
         <div class="plan-head"><h3>Mensal</h3><p class="plan-sub">Para um teste ou um período</p></div>
         <div class="price">${esc(C.PRECO_MES || "4,99 €")}<small>por mês · cancelas quando quiseres</small></div>
-        <a class="btn btn-dark plan-cta" href="${mesHref}" rel="noopener" data-buy data-mes>Subscrever ${ic("arrow")}</a>
+        ${pl === "mensal" ? `<div class="plan-cta">${teu}</div>` : pago ? `<div class="plan-cta">${incl}</div>` : `<a class="btn btn-dark plan-cta" href="${mesHref}" rel="noopener" data-buy data-mes>Subscrever ${ic("arrow")}</a>`}
         <ul>
           ${ok("Tudo o que está no plano Completo")}
           ${ok("Explicador e correção com IA, sem os limites do plano grátis")}
@@ -1741,9 +1761,9 @@
       </div>` : "";
     return `<div class="plans${C.PAYMENT_LINK_MES ? " tres" : ""}">
       <div class="plan plan-free rv">
-        <div class="plan-head"><h3>Grátis</h3><p class="plan-sub">Para conheceres a app</p></div>
+        <div class="plan-head"><h3>Grátis</h3><p class="plan-sub">${pl === "teste" ? "O que te fica depois do teste" : "Para conheceres a app"}</p></div>
         <div class="price">0 €<small>para sempre</small></div>
-        <a class="btn btn-ghost plan-cta" href="#estudar">Começar grátis</a>
+        ${semPlanoPago() ? `<a class="btn btn-ghost plan-cta" href="#estudar">${CONTA.user ? "Continuar a estudar" : "Começar grátis"}</a>` : `<div class="plan-cta">${incl}</div>`}
         <ul>
           ${ok(`${nFree} ${nFree === 1 ? "tópico completo" : "tópicos completos"}`)}
           ${ok("Início de todos os outros tópicos")}
@@ -1756,15 +1776,16 @@
         </ul>
       </div>
       <div class="plan main rv">
-        <span class="flag">Melhor opção · preço de lançamento</span>
+        ${pago ? "" : `<span class="flag">Melhor opção${promoOn() ? " · preço de lançamento" : ""}</span>`}
         <div class="plan-head"><h3>Completo</h3><p class="plan-sub">Tudo até ao exame, de uma vez</p></div>
-        ${riscoHTML("plan-risco")}
-        <div class="price pr-hot">${esc(C.PRECO)}<small>pagamento único${promoOn() && C.PRECO_DEPOIS ? ` · depois ${esc(C.PRECO_DEPOIS)}` : ""}</small></div>
+        ${pago ? "" : riscoHTML("plan-risco")}
+        <div class="price pr-hot">${esc(C.PRECO)}<small>pagamento único${!pago && promoOn() && C.PRECO_DEPOIS ? ` · depois ${esc(C.PRECO_DEPOIS)}` : ""}</small></div>
         <div class="plan-cta">${pay}</div>
         ${saidaHTML()}
-        ${promoOn() ? `<div class="cd-box">${ic("timer")}<span>O preço de lançamento acaba em <b data-cd>${cdText()}</b></span></div>` : ""}
+        ${pl === "mensal" ? `<p class="plan-aviso">Depois de comprares, cancela o Mensal para não pagares os dois${C.CONTACTO_EMAIL ? `: escreve para ${esc(C.CONTACTO_EMAIL)}` : ""}.</p>` : ""}
+        ${!pago && promoOn() ? `<div class="cd-box">${ic("timer")}<span>O preço de lançamento acaba em <b data-cd>${cdText()}</b></span></div>` : ""}
         ${fvHTML("fv-plan")}
-        ${porDia() ? `<p class="per-day">${icFill("bolt")} Menos de ${porDia()} por dia até ao exame</p>` : ""}
+        ${!pago && porDia() ? `<p class="per-day">${icFill("bolt")} Menos de ${porDia()} por dia até ao exame</p>` : ""}
         <ul>
           ${ok(`Todos os ${TOPICS.length} tópicos e ${nExercicios} exercícios`)}
           ${ok(`${REAL.length} exames nacionais (${anosTxt}) resolvidos item a item`)}
@@ -1780,9 +1801,10 @@
     </div>
     ${modulosHTML()}
     <div class="plans-extra">
+      ${!semPlanoPago() && C.PACK_LINK ? `<div class="teste-band rv"><div class="tb-txt"><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b><span>+100 perguntas ao explicador e +20 correções ou fotos, quando precisares de mais.</span></div><a class="btn btn-yellow" href="${esc(packHref())}" rel="noopener" data-pack>${icFill("bolt")} Comprar pack</a></div>` : ""}
       ${testeDisp() ? `<div class="teste-band rv"><div class="tb-txt"><b>Ainda não sabes?</b><span>Experimenta o plano Completo 7 dias grátis. Sem cartão e sem compromisso.</span></div><button class="btn btn-yellow" type="button" data-act="teste">${icFill("bolt")} Experimentar 7 dias grátis</button></div>` : ""}
       <div class="plans-links">
-        ${PARC_VIS.length && !parceiroAtivo() ? `<a class="tem-cod" href="#parcerias">${ic("star")}<span>Tens um código de parceiro? <b>Aplica-o aqui</b> e poupas ${esc(PARC_DESC || "no preço")}.</span></a>` : ""}
+        ${PARC_VIS.length && !parceiroAtivo() && !pago ? `<a class="tem-cod" href="#parcerias">${ic("star")}<span>Tens um código de parceiro? <b>Aplica-o aqui</b> e poupas ${esc(PARC_DESC || "no preço")}.</span></a>` : ""}
         ${CONTA.on && !unlocked() ? `<button class="tem-cod tem-conv" type="button" data-act="convidar">${icFill("star")}<span>Convida um amigo e <b>ganham os dois 7 dias</b> do Completo.</span></button>` : ""}
       </div>
       <p class="small muted buy-terms">Preços com IVA ${C.IVA === "incluido" ? "incluído" : "aplicável"}. Ao comprar ou subscrever, aceitas os <a href="#termos">Termos e condições</a>. ${CONTA.on ? (CONTA.user ? "" : `<button class="lnk" type="button" data-act="login" data-m="comprei">Já compraste? Entra com o teu email</button>`) : `<button class="lnk" type="button" data-act="code">Já tenho um código de acesso</button>`}</p>
@@ -2027,7 +2049,7 @@
   /* «Só precisas de uma parte?» — mensalidades por partes, abaixo dos planos principais */
   function modulosHTML() {
     const ms = MODS.filter((m) => m.link);
-    if (!ms.length || unlocked()) return "";
+    if (!ms.length || !semPlanoPago()) return "";
     return `<section class="partes rv" id="partes" aria-label="Mensalidades por partes">
       <div class="pt-h"><b>Só precisas de uma parte?</b><span>Mensalidade só para o que te falta. Cancelas quando quiseres.</span></div>
       <div class="pt-grid">${ms.map((m) => `<div class="pt-card${modAtivo(m.id) ? " ativo" : ""}">
@@ -2884,12 +2906,12 @@
     ["Organizar", [["plano", "#plano", "compass", "Plano até ao exame"], ["testes", "#testes", "calendar", "Teste da escola"], ["pausa", "#pausa", "leaf", "Foco e pausa"]]],
     ["Estudar", [["estudar", "#estudar", "book", "Tópicos"], ["exercicios", "#exercicios", "pen", "Exercícios"], ["desafio", "#desafio", "bolt", "Desafio do dia"], ["treino", "#treino", "target", "Treino rápido"], ["revisao", "#revisao", "layers", "Revisão"], ["erros", "#erros", "check", "Os meus erros"]]],
     ["Exame", [["exames", "#exames", "file", "Exames resolvidos"], ["simulado", "#simulado", "timer", "Simulado"], ["provaveis", "#provaveis", "flame", "Prováveis 2027"], ["media", "#media", "trophy", "Média e entrada"]]],
-    ["Mais", [["duvidas", "#duvidas", "sparkle", "Lince IA"], ["ranking", "#ranking", "trophy", "Ranking"], ["parcerias", "#parcerias", "star", "Parcerias"]]],
+    ["Mais", [["duvidas", "#duvidas", "sparkle", "Lince IA"], ["ranking", "#ranking", "trophy", "Ranking"], ["precos", "#precos", "crown", "Preços"], ["parcerias", "#parcerias", "star", "Parcerias"]]],
   ];
   /* menu «Mais» do telemóvel: tudo o que não cabe na barra de baixo */
   function abrirMais() {
     const FORA = new Set(["estudar", "treino", "exames"]);
-    openModal(`<div class="tbm-h"><h3>Mais</h3><button class="tbm-x" type="button" data-act="modal-close" aria-label="Fechar">${ic("x")}</button></div><div class="tbm-g">${SIDE.flatMap(([, its]) => its).filter(([k]) => !FORA.has(k)).concat(unlocked() ? [] : [["precos", "#precos", "crown", "Preços"]], [["conta", "#conta", "user", "A tua conta"]]).map(([, h, i, t]) => `<a href="${h}" data-act="modal-close"><i>${i === "flame" ? icFill("flame") : ic(i)}</i>${t}</a>`).join("")}</div>`);
+    openModal(`<div class="tbm-h"><h3>Mais</h3><button class="tbm-x" type="button" data-act="modal-close" aria-label="Fechar">${ic("x")}</button></div><div class="tbm-g">${SIDE.flatMap(([, its]) => its).filter(([k]) => !FORA.has(k)).concat([["conta", "#conta", "user", "A tua conta"]]).map(([, h, i, t]) => `<a href="${h}" data-act="modal-close"><i>${i === "flame" ? icFill("flame") : ic(i)}</i>${t}</a>`).join("")}</div>`);
     const m = $(".modal", modalRoot); if (m) { m.classList.add("tbm"); m.parentElement.classList.add("tbm-bg"); }
   }
   const SEM_SIDE = new Set(["inicio", "termos", "conta", "parcerias-admin"]);
@@ -2944,7 +2966,7 @@
     if (dot) { const d = T ? Math.round((new Date(T.data + "T00:00:00") - new Date(dkey(new Date()) + "T00:00:00")) / 864e5) : -1; dot.hidden = !(d >= 0); dot.textContent = d >= 0 ? d : ""; }
     const up = s.querySelector(".sn-up");
     if (up) {
-      const pk = unlocked();
+      const pk = !semPlanoPago();
       up.hidden = pk && !C.PACK_LINK;
       up.classList.toggle("is-pack", pk);
       if (pk && C.PACK_LINK) { up.href = packHref(); up.setAttribute("data-pack", ""); up.setAttribute("rel", "noopener"); up.innerHTML = `<span class="sn-ic">${icFill("bolt")}</span><span><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b><small>+100 perguntas e +20 correções</small></span>`; }
