@@ -40,9 +40,13 @@ window.N20_CONFIG = {
   PAYMENT_LINK: "https://buy.stripe.com/dRmbJ06VIdgw2334ry4c800",
   /* link a 24,99 €: entra sozinho quando acabar o PROMO_FIM (ver o fim deste ficheiro) */
   PAYMENT_LINK_DEPOIS: "https://buy.stripe.com/dRmcN4fse0tK377e284c80b",
-  /* plano mensal (subscrição na Stripe). Vazio = não aparece. */
-  PLUS_LINK: "",             /* link de pagamento do Nota20+ (vazio: aparece «quase a chegar») */
+  /* Nota20+: o preço e o link de janeiro mudam sozinhos para os de fevereiro (ver o fim deste ficheiro) */
+  PLUS_LINK: "https://buy.stripe.com/7sYcN4fse1xO2330bi4c80c",
   PLUS_PRECO: "39,99 €",
+  PLUS_FIM: "2027-01-31T23:59:59",
+  PLUS_DEPOIS: "49,99 €",
+  PLUS_LINK_DEPOIS: "https://buy.stripe.com/7sYdR84NA7Wc6jj9LS4c80d",
+  /* plano mensal (subscrição na Stripe). Vazio = não aparece. */
   PAYMENT_LINK_MES: "https://buy.stripe.com/dRmeVca7U5O40YZ5vC4c80a",
   PRECO_MES: "6,99 €",
   /* Mensalidades por partes. Cada parte só aparece quando tiver o link de pagamento do Stripe.
@@ -132,5 +136,8 @@ window.N20_CONFIG = {
 (function (c) {
   if (c.PROMO_FIM && c.PRECO_DEPOIS && c.PAYMENT_LINK_DEPOIS && Date.now() >= Date.parse(c.PROMO_FIM)) {
     c.PRECO = c.PRECO_DEPOIS; c.PAYMENT_LINK = c.PAYMENT_LINK_DEPOIS; c.PRECO_DEPOIS = "";
+  }
+  if (c.PLUS_FIM && c.PLUS_LINK_DEPOIS && Date.now() >= Date.parse(c.PLUS_FIM)) {
+    c.PLUS_PRECO = c.PLUS_DEPOIS; c.PLUS_LINK = c.PLUS_LINK_DEPOIS; c.PLUS_DEPOIS = "";
   }
 })(window.N20_CONFIG);
