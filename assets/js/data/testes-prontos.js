@@ -151,4 +151,7 @@ window.N20 = window.N20 || { topics: [] };
       ] },
     tx("texto de opinião", "texto-opiniao", "O sujeito poético de Pessoa inveja quem vive sem pensar. Escreve um texto de opinião, de 200 a 350 palavras, sobre as vantagens e os riscos de pensar muito sobre a própria vida. Apresenta um ponto de vista, dois argumentos, cada um com um exemplo significativo, e uma conclusão.", `<p><strong>Plano de resposta</strong></p><ol><li><strong>Introdução</strong>: pensar distingue-nos, mas também nos pode paralisar; tese: a reflexão é essencial quando leva à ação.</li><li><strong>Argumento 1 + exemplo</strong>: pensar ajuda a escolher melhor (ex.: refletir antes de decidir o curso).</li><li><strong>Argumento 2 + exemplo</strong>: pensar demais bloqueia (ex.: adiar uma conversa importante por imaginar o pior).</li><li><strong>Conclusão</strong>: o equilíbrio está em pensar o suficiente para agir.</li></ol>`, OP)),
   ];
+  /* capa de cada caderno e pergunta que se pode experimentar sem Nota20+ */
+  const CAPA = { "tp-10-ines": ["ines", "#c4531f", 4], "tp-10-camoes": ["camoes", "#1a4fd6", 6], "tp-11-maias": ["maias", "#16245c", 4], "tp-11-cesario": ["cesario", "#17694a", 6], "tp-12-mensagem": ["mensagem", "#1f7fd1", 6], "tp-12-pessoa": ["pessoa", "#e2a72c", 6] };
+  N20.testesProntos.forEach((t) => { [t.img, t.cor, t.amostra] = CAPA[t.id]; });
 })();

@@ -883,25 +883,21 @@
       diag: ["Desbloqueia os teus temas fracos", diagFracosTxt()],
       cabula: ["A cábula completa é do plano Completo", `Os pontos-chave dos ${TOPICS.length} tópicos numa só página, para imprimir e rever antes do exame.`]
     }[reason] || ["Desbloqueia o plano Completo", ""];
-    const s = streak(), certas = Object.values(st.res).filter((r) => r.ok).length;
     const pay = C.PAYMENT_LINK
       ? `<a class="btn btn-primary btn-shine" href="${esc(payHref())}" rel="noopener" data-buy>Comprar</a>`
       : `<a class="btn btn-primary btn-shine" href="#precos" data-act="modal-close">Ver planos</a>`;
-    openModal(`<div class="pw-head">${lince()}<div><h3>${M[0]}</h3><p class="muted" style="margin:6px 0 0;font-weight:600">${M[1]}</p></div></div>
-      <div class="pw-stats"><div><b>${st.xp}</b><span>XP</span></div><div><b>${s}</b><span>dias seguidos</span></div><div><b>${certas}</b><span>respostas certas</span></div></div>
-      ${s > 0 ? `<p class="pw-loss">${icFill("flame")} Não percas a tua sequência de ${s} ${s === 1 ? "dia" : "dias"}.</p>` : ""}
-      <ul class="pw-list"><li>Todos os ${TOPICS.length} tópicos e ${nExercicios} exercícios</li><li>${REAL.length} exames nacionais resolvidos (${anosTxt}) e ${SIMS.length} simulados</li><li>Exame Previsto 2027 e previsão completa dos tópicos</li><li>Explicador e correção com IA, sem os limites do plano grátis</li></ul>
-      <p class="pw-fv">${esc(fraseVenda())}</p>
-      ${saidaHTML()}${parcAvisoHTML()}
-      <div class="pw-opts${C.PAYMENT_LINK_MES ? "" : " so1"}">
-        <div class="pw-opt main"><span class="pw-tag">Melhor opção</span><b>Completo</b>${riscoHTML("pw-risco")}<span class="pw-pr pr-hot">${esc(C.PRECO)}</span><small>pagamento único<br>acesso até ao exame</small>${pay}</div>
-        ${C.PAYMENT_LINK_MES ? `<div class="pw-opt"><span class="pw-tag lt">Flexível</span><b>Mensal</b><span class="pw-pr">${esc(C.PRECO_MES || "4,99 €")}<em>/mês</em></span><small>renova todos os meses<br>cancelas quando quiseres</small><a class="btn btn-ghost" href="${esc(payHref(C.PAYMENT_LINK_MES))}" rel="noopener" data-buy data-mes>Subscrever</a></div>` : ""}
-      </div>
-      <p class="pw-ancora">Uma hora de explicação custa 15 a 20 €. A Nota20 inteira, até ao exame, custa ${esc(C.PRECO)}.</p>
-      ${pwPartesHTML(reason)}
-      ${testeDisp() ? `<button class="pw-teste" type="button" data-act="teste">${icFill("bolt")}<span>Ainda não sabes? <b>Experimenta tudo 7 dias grátis</b>, sem cartão.</span></button>` : ""}
-      <p class="small muted buy-terms">${G ? `Garantia de ${G} dias no pagamento único. ` : ""}Ao comprar, aceitas os <a href="#termos" data-act="modal-close">Termos e condições</a>.</p>
-      <button class="btn btn-soft btn-sm pw-nao" type="button" data-act="modal-close">Agora não</button>`);
+    const sug = MODS.find((m) => m.link && !modAtivo(m.id) && m.id === ({ exame: "exames", provaveis: "exames", previsto: "exames", simulado: "exames", correcao: "escrita", topico: pwParte }[reason] || ""));
+    const L3 = { exame: ["8exames", "previsto", "ia"], provaveis: ["previsto", "8exames", "topicos"], previsto: ["previsto", "8exames", "ia"], simulado: ["sims", "8exames", "ia"], correcao: ["ia", "topicos", "8exames"], subir: ["ia", "topicos", "8exames"], explicador: ["ia", "topicos", "8exames"] }[reason] || ["topicos", "8exames", "ia"];
+    const TX = { topicos: `Os ${TOPICS.length} tópicos completos e ${nExercicios} exercícios`, "8exames": `${REAL.length} exames nacionais resolvidos item a item`, previsto: "O Exame Previsto 2027 e todos os temas prováveis", ia: "O Lince a corrigir e a tirar dúvidas todos os dias", sims: `${SIMS.length} simulados com tempo e nota` };
+    openModal(`<div class="pwn"><div class="pwn-t"><img src="assets/img/heroi.webp" alt="" width="831" height="934"><h3>${M[0]}</h3><p>${M[1]}</p></div>
+      <ul class="pwn-l">${L3.map((k) => `<li>${TX[k]}</li>`).join("")}</ul>
+      <div class="pwn-p"><div>${promoOn() && C.PRECO_DEPOIS ? `<small>Preço de lançamento, depois ${esc(C.PRECO_DEPOIS)}</small>` : ""}<b>${esc(C.PRECO)}</b><span>Pagas uma vez e tens tudo até ao exame.</span></div>${saidaHTML()}${parcAvisoHTML()}
+        ${testeDisp() ? `<button class="btn btn-ouro ld-big" type="button" data-act="teste">Experimentar 7 dias grátis</button><a class="pwn-s" href="${esc(payHref())}" rel="noopener" data-buy>Comprar já por ${esc(C.PRECO)}</a>` : pay.replace("btn-primary btn-shine", "btn-ouro ld-big").replace(">Comprar<", ">Desbloquear tudo<")}
+        <p>${G ? `Garantia de ${G} dias: se não for para ti, devolvemos o dinheiro. ` : ""}MB WAY ou cartão.</p></div>
+      ${C.PAYMENT_LINK_MES || sug ? `<div class="pwn-o"><p>Preferes pagar menos agora?</p>${C.PAYMENT_LINK_MES ? `<a href="${esc(payHref(C.PAYMENT_LINK_MES))}" rel="noopener" data-buy data-mes><b>Tudo, mês a mês</b><span>${esc(C.PRECO_MES || "6,99 €")}/mês</span></a>` : ""}${sug ? `<a class="pw-pt-o" href="${esc(payHref(sug.link, true))}" rel="noopener" data-buy data-mod="${sug.id}"><b>Só ${esc(sug.nome)}</b><span>${esc(sug.preco)}/mês</span></a>` : ""}</div>` : ""}
+      <p class="small buy-terms">Ao comprar, aceitas os <a href="#termos" data-act="modal-close">Termos e condições</a>.</p>
+      <button class="pwn-n" type="button" data-act="modal-close">Agora não</button></div>`);
+    const mw = $(".modal", modalRoot); if (mw) { mw.classList.add("mod-pw"); mw.tabIndex = -1; mw.style.outline = "none"; mw.focus({ preventScroll: true }); mw.scrollTop = 0; requestAnimationFrame(() => { mw.scrollTop = 0; if (mw.parentElement) mw.parentElement.scrollTop = 0; }); }
   }
 
   /* ---------- avisos ao vivo no Discord (só nos momentos de compra) ---------- */
@@ -3843,6 +3839,9 @@
   const prontosAno = () => st.prontoAno || store.get("testeAno", "12.º");
   function prontosBanner(ano) {
     const l = PRONTOS.filter((x) => x.ano === ano); if (!l.length) return "";
+    const T = store.get("teste", null), dias = T ? Math.round((new Date(T.data + "T00:00:00") - new Date(dkey(new Date()) + "T00:00:00")) / 864e5) : -1;
+    const q = dias >= 0 ? PRONTOS.find((x) => x.ano === T.ano && (T.tops || []).includes(x.grupos[0].partes[0].itens[0].topico)) : null;
+    if (q) return `<a class="tp-ban meu rv" href="#testes-prontos/${q.id}"><img src="assets/img/testes/${q.img}.webp" alt="" width="84" height="84"><span><b>${dias === 0 ? "O teu teste é hoje." : dias === 1 ? "O teu teste é amanhã." : `Faltam ${dias} dias para o teu teste.`} Faz este primeiro.</b><small>Um teste de ${esc(q.titulo)}, com nota e correção.</small></span><span class="btn btn-ouro btn-sm">Abrir o teste</span></a>`;
     return `<a class="tp-ban rv" href="#testes-prontos"><span class="tp-mini" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Treina com um teste antes do teste</b><small>${esc(l.map((x) => x.titulo).join(" e "))}: 90 minutos, com nota e correção.</small></span><span class="btn btn-ouro btn-sm">Ver testes</span></a>`;
   }
   const folhaCab = (t) => `<div class="tp-cab"><div><b>Teste de Português</b><span>${esc(t.ano)} ano</span></div><p><span>Nome</span><i></i><span>N.º</span><i class="c"></i></p><p><span>Data</span><i class="c"></i><span>Classificação</span><i></i></p></div>`;
@@ -3863,6 +3862,60 @@
         <ul><li><b>Testes prontos</b> do 10.º ao 12.º, com nota e correção</li><li><b>10 folhas por foto, por dia</b>, corrigidas pelo Lince</li><li><b>A prova inteira corrigida</b> de uma vez, em todos os simulados</li></ul></div>
       <div class="px-p">${temPlus() ? `<span class="plan-teu">${ic("check")} O teu plano</span><a class="btn btn-ouro" href="#testes-prontos">Abrir os testes</a>` : jaCompleto() ? plusBotao() : `<div class="px-v">${esc(C.PLUS_PRECO)}</div>${plusBotao("Comprar")}<a class="px-l" href="#testes-prontos">Espreitar os testes</a>`}</div></section>`;
   }
+  /* página de venda por baixo dos cadernos: o que ganha, o preço e uma ação */
+  function plusVenda() {
+    return `<section class="tv"><div><h2>Chega ao teste a saber que nota tiravas.</h2><ol><li><b>Fazes o teste</b><span>90 minutos, no caderno ou na app.</span></li><li><b>O Lince corrige</b><span>Dá-te a nota estimada e mostra onde perdeste pontos.</span></li><li><b>Emendas a tempo</b><span>Vês a resposta-modelo de cada pergunta.</span></li></ol></div>${plusCaixa(false)}</section>`;
+  }
+  /* cadernos em 3D: um ao centro, os outros ao lado; arrasta, setas ou toque */
+  let estante = 0;
+  function estantePinta(pos, solto) {
+    const p = document.getElementById("tc-p"); if (!p) return;
+    const w = innerWidth < 760;
+    p.classList.toggle("arrasta", !!solto);
+    $$(".tc-i", p).forEach((el, i) => {
+      const d = i - pos, a = Math.min(1, Math.abs(d)), l = Math.max(-1, Math.min(1, d));
+      el.style.transform = `translate(-50%, 0) translateX(${l * (w ? 178 : 300) + (d - l) * (w ? 90 : 170)}px) translateZ(${-a * 210 - Math.max(0, Math.abs(d) - 1) * 130}px) rotateY(${-l * 46 - 14 * (1 - a)}deg)`;
+      el.style.opacity = Math.abs(d) > 2.4 ? 0 : 1 - Math.max(0, Math.abs(d) - 1) * .5;
+      el.style.zIndex = String(50 - Math.round(Math.abs(d) * 10));
+      el.classList.toggle("on", Math.round(pos) === i);
+      el.tabIndex = -1;
+    });
+  }
+  function estanteVai(i) {
+    st.prontoI = Math.max(0, Math.min(PRONTOS.length - 1, i)); estante = st.prontoI; estantePinta(estante);
+    const t = PRONTOS[st.prontoI], tx = document.getElementById("tc-t"), h = st.simHist[t.id];
+    if (tx) tx.innerHTML = `<b>${esc(t.titulo)}</b><span>${esc(t.temas.slice(1).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="pronto-abrir">${h ? "Abrir outra vez" : "Abrir o teste"}</button>`;
+    $$('.tc-h [data-act="pronto-ano"]').forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === t.ano));
+    $$(".tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? st.prontoI === 0 : st.prontoI === PRONTOS.length - 1; });
+  }
+  function estanteLiga() {
+    const p = document.getElementById("tc-p"); if (!p) return;
+    estanteVai(st.prontoI);
+    let x0 = null, i0 = 0, mexeu = false;
+    p.addEventListener("pointerdown", (e) => { if (e.button) return; x0 = e.clientX; i0 = estante; mexeu = false; });
+    p.addEventListener("pointermove", (e) => {
+      if (x0 == null) return; const dx = e.clientX - x0;
+      if (!mexeu && Math.abs(dx) > 7) { mexeu = true; try { p.setPointerCapture(e.pointerId); } catch (er) { /* segue */ } }
+      if (mexeu) { estante = Math.max(-.35, Math.min(PRONTOS.length - .65, i0 - dx / (innerWidth < 760 ? 190 : 320))); estantePinta(estante, true); }
+    });
+    const larga = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (mexeu) { const n = Math.round(estante); estanteVai(n === i0 && Math.abs(dx) > 45 ? i0 - Math.sign(dx) : n); haptic("leve"); } };
+    p.addEventListener("pointerup", larga); p.addEventListener("pointercancel", larga);
+    p.addEventListener("click", (e) => { if (mexeu) { e.stopPropagation(); e.preventDefault(); mexeu = false; } }, true);
+    p.addEventListener("keydown", (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); estanteVai(st.prontoI + k); } else if (e.key === "Enter" && e.target === p) { e.preventDefault(); estanteAbre(); } });
+  }
+  function estanteAbre() {
+    const t = PRONTOS[st.prontoI], el = document.querySelector(".tc-i.on"), ir = () => { location.hash = "#testes-prontos/" + t.id; };
+    GC.event("teste-abrir", { teste: t.id });
+    if (REDUCED || !el) { ir(); return; }
+    if (el.classList.contains("abre")) return;
+    haptic("leve"); el.classList.add("abre"); document.querySelector(".tc").classList.add("abrindo");
+    setTimeout(ir, 1050);
+  }
+  /* uma pergunta para experimentar, para quem não tem Nota20+ */
+  function provaUma(t) {
+    const it = t.grupos[1].partes[0].itens[t.amostra], n = t.grupos.reduce((s, g) => s + g.partes.reduce((a, p) => a + p.itens.length, 0), 0);
+    return `<section class="tu" id="tu"><h2>Experimenta uma pergunta deste teste</h2><p>${it.enunciado}</p><div class="tu-o">${it.opcoes.map((o, i) => `<button type="button" data-act="pronto-prova" data-i="${i}">${o}</button>`).join("")}</div><div class="tu-r" aria-live="polite" data-n="${n}"></div></section>`;
+  }
   function renderProntos() {
     if (st.sim && SIM.pronto && temPlus()) return st.sim.submitted ? renderSimResults() : renderSimRunning();
     const id = (/^#testes-prontos\/([\w-]+)$/.exec(location.hash) || [])[1], t = id && PRONTOS.find((x) => x.id === id);
@@ -3875,16 +3928,21 @@
         <article class="tp-folha">${folhaCab(t)}<h2>${esc(t.grupos[0].nome)}</h2><div class="tp-txt">${A.texto}</div>
           <div class="tp-q"><b>1.</b><p>${A.itens[0].enunciado}</p><span>${A.itens[0].cotacao}</span></div>
           <div class="tp-resto" aria-hidden="true">${[2, 3, 4, 5].map((k) => `<div class="tp-q"><b>${k}.</b><p><i style="width:${96 - k * 3}%"></i><i style="width:${48 + k * 6}%"></i></p><span>20</span></div>`).join("")}</div>
-          <p class="tp-mais">${plus ? "Mais" : `${ic("lock", 'width="16" height="16"')} Mais`} ${n - 1} perguntas no teste completo</p></article></div></div>`;
+          <p class="tp-mais">${plus ? "Mais" : `${ic("lock", 'width="16" height="16"')} Mais`} ${n - 1} perguntas no teste completo</p></article></div>${plus ? "" : provaUma(t)}</div>`;
       return;
     }
-    const ano = prontosAno(), l = PRONTOS.filter((x) => x.ano === ano);
-    app.innerHTML = `<div class="wrap tp" style="padding-bottom:60px">
-      <section class="tp-hero"><div><h1>Um teste antes do teste.</h1><p>Testes completos no formato dos que se fazem na escola: um texto da obra, gramática e escrita. Fazes em 90 minutos e sabes que nota tinhas.</p>
-        <div class="tst-anos" role="group" aria-label="Ano">${["10.º", "11.º", "12.º"].map((a) => `<button type="button" data-act="pronto-ano" data-v="${a}" aria-pressed="${a === ano}">${a} ano</button>`).join("")}</div></div>${lince()}</section>
-      <div class="tp-l">${l.map((t) => { const h = st.simHist[t.id]; return `<a class="tp-card" href="#testes-prontos/${t.id}"><span class="tp-pap" aria-hidden="true"><b>Teste de Português</b><em>${esc(t.titulo)}</em><i></i><i></i><i></i><i></i><i></i>${h ? `<u>${v1(h.total / 10)}</u>` : temPlus() ? "" : `<s>${ic("lock", 'width="20" height="20"')}</s>`}</span><span class="tp-c"><b>${esc(t.titulo)}</b><small>${esc(t.temas.join(", "))}</small><span>${h ? "Ver ou repetir" : temPlus() ? "Abrir teste" : "Espreitar o teste"}</span></span></a>`; }).join("")}</div>
-      ${temPlus() ? "" : plusCaixa(false)}
+    app.innerHTML = `<div class="tc"><div class="wrap">
+      <div class="tc-h"><h1>Um teste antes do teste.</h1><p>As perguntas são do tipo das que saem nos testes da escola. Escolhe a matéria e abre.</p>
+        <div class="tst-anos" role="group" aria-label="Ano">${["10.º", "11.º", "12.º"].map((a) => `<button type="button" data-act="pronto-ano" data-v="${a}">${a} ano</button>`).join("")}</div></div>
+      <div class="tc-p" id="tc-p" role="group" aria-roledescription="carrossel" aria-label="Testes prontos" tabindex="0">${PRONTOS.map((t, i) => { const h = st.simHist[t.id]; return `<button type="button" class="tc-i" data-act="pronto-ver" data-i="${i}" style="--c:${t.cor}" aria-label="${esc(t.titulo)}, ${esc(t.ano)} ano">
+          <span class="tc-l"><span class="tc-f"><b>Teste de Português</b><em>${esc(t.titulo)}</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="tc-c"><span class="tc-cf"><small>${esc(t.ano)} ano</small><strong>${esc(t.titulo)}</strong>${h ? `<u>${v1(h.total / 10)}</u>` : ""}</span><span class="tc-cv"></span></span></span>
+          <img class="tc-o" src="assets/img/testes/${t.img}.webp" alt="" width="280" height="280" draggable="false"></button>`; }).join("")}</div>
+      <div class="tc-b"><button type="button" class="tc-s" data-act="pronto-mv" data-v="-1" aria-label="Teste anterior">${ic("arrow")}</button><div class="tc-t" aria-live="polite" id="tc-t"></div><button type="button" class="tc-s" data-act="pronto-mv" data-v="1" aria-label="Teste seguinte">${ic("arrow")}</button></div>
+      </div></div>
+      <div class="wrap tp" style="padding-bottom:60px">${temPlus() ? "" : plusVenda()}
       <p class="muted small tp-nota">Testes originais, escritos pela Nota20 a partir das Aprendizagens Essenciais. Não são os testes da tua escola, mas treinam o mesmo tipo de perguntas.</p></div>`;
+    if (st.prontoI == null) st.prontoI = Math.max(0, PRONTOS.findIndex((x) => x.ano === prontosAno()));
+    estanteLiga();
   }
 
   /* ---------- Simulado ---------- */
@@ -4212,7 +4270,7 @@
   function openModal(html) {
     modalRoot.innerHTML = `<div class="modal-bg" data-act="modal-close-bg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
     if (!modalCamada) modalCamada = abrirCamada(() => { modalCamada = null; closeModal(true, true); });
-    const f = $("input, button", modalRoot); if (f) f.focus();
+    const f = $("input, button", modalRoot); if (f) f.focus({ preventScroll: true });
   }
   function closeModal(rapido, viaVoltar) {
     if (modalCamada && !viaVoltar) { const c = modalCamada; modalCamada = null; camadaFechada(c); }
@@ -5401,7 +5459,18 @@
       case "ask-about": ssSet("n20:ask", `Tenho uma dúvida sobre ${a.dataset.topic}: `); break;
       case "suggest": sendChat(a.dataset.q); break;
       case "chat-clear": st.chat = []; store.set("chat", []); renderTutor(); break;
-      case "pronto-ano": st.prontoAno = a.dataset.v; renderProntos(); enhance(app); break;
+      case "pronto-ano": estanteVai(PRONTOS.findIndex((x) => x.ano === a.dataset.v)); break;
+      case "pronto-mv": estanteVai(st.prontoI + +a.dataset.v); break;
+      case "pronto-ver": if (+a.dataset.i === st.prontoI) estanteAbre(); else estanteVai(+a.dataset.i); break;
+      case "pronto-abrir": estanteAbre(); break;
+      case "pronto-prova": {
+        const tt = PRONTOS.find((x) => location.hash.endsWith(x.id)), box = document.getElementById("tu"); if (!tt || !box || box.dataset.ok) break;
+        const it = tt.grupos[1].partes[0].itens[tt.amostra], e = +a.dataset.i, ok = e === it.certa, rr = $(".tu-r", box); box.dataset.ok = "1";
+        $$(".tu-o button", box).forEach((b, i) => { b.disabled = true; b.classList.toggle("certa", i === it.certa); b.classList.toggle("errada", i === e && !ok); });
+        haptic(ok ? "certo" : "leve"); GC.event("teste-amostra", { certo: ok ? "sim" : "nao" });
+        rr.innerHTML = `<h3>${ok ? `Certo. São ${it.cotacao} pontos.` : `Ali perdias ${it.cotacao} pontos.`}</h3><p>${it.explicacao}</p><p><b>${ok ? `Faltam ${200 - it.cotacao} pontos, em ${+rr.dataset.n - 1} perguntas.` : "Mais vale errar aqui do que no teste a sério."}</b></p>${plusBotao("Fazer o teste todo") || ""}`;
+        break;
+      }
       case "sim-start": {
         if (st.sim && !st.sim.submitted && st.sim.id !== a.dataset.id && !a.dataset.ok && Object.keys(st.sim.answers || {}).length) {
           openModal(`<h3>Tens uma prova a meio</h3><p class="muted" style="font-weight:600">«${esc(SIM.titulo)}» ainda não foi entregue. Se começares outra, essas respostas perdem-se.</p><div class="row"><button class="btn btn-primary" type="button" data-act="sim-start" data-id="${esc(a.dataset.id)}" data-ok="1">Começar a nova</button><button class="btn btn-ghost" type="button" data-act="modal-close">Voltar</button></div>`); break;
