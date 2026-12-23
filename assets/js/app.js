@@ -442,6 +442,7 @@
       guardar: "Guarda o teu progresso e continua no telemóvel ou no computador.",
       avaliar: "Para deixares a tua avaliação. Só alunos com conta podem avaliar.",
       ia: "Para usares o explicador e a correção com IA. É grátis e não precisa de palavra-passe.",
+      foto: "Para o Lince ler a tua folha e te dar a nota. A primeira é grátis.",
       comprei: "Entra com o email que usaste na compra e o plano Completo abre logo.",
       convidar: "Para teres o teu link de convite e ganhares os prémios quando os teus amigos entrarem.",
       teste: "Cria a tua conta grátis (10 segundos) e os 7 dias do plano Completo ficam logo ativos.",
@@ -864,6 +865,7 @@
       ultimo: ["Foi o teu último exercício grátis!", `Já fizeste ${LIM.exercicios} exercícios e estás a ganhar ritmo. Não pares agora.`],
       exercicios: ["Chegaste ao limite do plano grátis", `Já fizeste os ${LIM.exercicios} exercícios grátis. Para continuares a treinar, desbloqueia o plano Completo.`],
       explicador: ["O Lince quer continuar a ajudar-te", `Já usaste as ${LIM.explicador} perguntas grátis ao explicador. Desbloqueia para perguntares tudo o que precisares.`],
+      subir: ["Agora confirma quanto subiste", "Já usaste a correção grátis. Com o plano Completo, o Lince corrige a nova versão e compara-a com a anterior."],
       correcao: ["Gostaste da correção?", "Já usaste a correção grátis. No plano Completo, a IA corrige todas as tuas respostas e textos."],
       topico: ["Continua no plano Completo", "Viste o início. O resumo completo, os pontos-chave e todos os exercícios estão no plano Completo."],
       exame: ["Queres ver o resto do exame?", `O Grupo I de 2025 é grátis. Os outros grupos, os ${REAL.length} exames resolvidos e o simulado estão no plano Completo.`],
@@ -1160,17 +1162,18 @@
     } else if (item.tipo === "aberta" || item.tipo === "texto") {
       const isTexto = item.tipo === "texto";
       const val = mode === "exam" ? (simAns(key).text || "") : (st.drafts[key] || "");
+      if (ctx.folha) body += `<div class="fl-foto">${fotoBtn("Fotografar a minha folha", false, "btn-yellow")}<span>Folha direita, com luz e a ocupar o ecrã. Confirmas o texto antes da correção.</span></div><div class="foto-slot" aria-live="polite"></div><p class="fl-ou">Ou escreve aqui</p>`;
       body += `<label class="sr" for="ta-${key}">A tua resposta</label><textarea id="ta-${key}" data-act="draft" rows="${isTexto ? 12 : 6}" placeholder="${isTexto ? "Escreve aqui o teu texto (200 a 350 palavras)…" : "Escreve aqui a tua resposta…"}">${esc(val)}</textarea>`;
       body += `<div style="margin-top:6px"><span data-wc>${wcLabel(val, isTexto)}</span></div>`;
       if (mode === "exam") body += `<div class="actions ans-acts">${fotoBtn("Escrevi no papel: fotografar")}</div><div class="foto-slot" aria-live="polite"></div>`;
       if (mode === "practice") {
         body += `<div class="actions ans-acts">
-          <button type="button" class="btn btn-ia ai-only" data-act="ai-fix">${ic("sparkle")} Avaliar com IA</button>
-          ${fotoBtn()}
+          <button type="button" class="btn btn-ia ai-only" data-act="ai-fix">${ic("sparkle")} ${ctx.folha ? "Ver a minha nota" : "Avaliar com IA"}</button>
+          ${ctx.folha ? "" : fotoBtn()}
           <button type="button" class="btn btn-soft btn-sm voz-only" data-act="ditar" aria-pressed="false">${micSvg()} Ditar resposta</button>
-          <button type="button" class="btn btn-soft btn-sm" data-act="show-sol">${ic("bulb")} Ver resolução e autoavaliar</button>
+          ${ctx.folha ? "" : `<button type="button" class="btn btn-soft btn-sm" data-act="show-sol">${ic("bulb")} Ver resolução e autoavaliar</button>`}
           <button type="button" class="btn btn-ghost btn-sm redo-btn" data-act="redo">${REDO_SVG} Refazer a pergunta</button>
-        </div><div class="foto-slot" aria-live="polite"></div><div class="ai-slot"></div><div class="solution" hidden>${solutionHTML(item)}</div>`;
+        </div>${ctx.folha ? "" : '<div class="foto-slot" aria-live="polite"></div>'}<div class="ai-slot"></div><div class="solution" hidden>${solutionHTML(item)}</div>`;
       }
     }
     if (mode === "practice") body += `<div class="fbwrap" aria-live="polite"></div>`;
@@ -1275,6 +1278,7 @@
   }
 
   /* ---------- correção com IA ---------- */
+  const SUBIR_REGRA = "Em «subir» põe até 3 mudanças, da que dá mais pontos para a que dá menos, só com ganhos realistas pelos critérios; a soma não pode passar os pontos que faltam. Em «como», não inventes citações nem factos. Se a resposta já tiver a cotação máxima, devolve a lista vazia.";
   function promptAberta(item, answer) {
     const max = item.cotacao || 13;
     return [
@@ -1282,10 +1286,11 @@
       `Cotação do item: ${max} pontos (conteúdo e estruturação do discurso: ${max - 3}; correção linguística: 3).`,
       "Item: " + strip(item.enunciado),
       item.texto ? "Texto de apoio:\n" + strip(item.texto) : "",
-      "Tópicos que os critérios valorizam:\n- " + (item.criterios || []).map(strip).join("\n- "),
-      "Proposta de resolução (referência; não exijas as mesmas palavras):\n" + strip(item.resolucao),
+      (item.criterios || []).length ? "Tópicos que os critérios valorizam:\n- " + item.criterios.map(strip).join("\n- ") : "Não há critérios específicos deste item: usa os critérios gerais do exame e o que sabes da obra ou do tema. Se faltar o texto de apoio, avalia o que for possível e diz isso no comentário.",
+      item.resolucao ? "Proposta de resolução (referência; não exijas as mesmas palavras):\n" + strip(item.resolucao) : "",
       'Resposta do aluno:\n"""\n' + answer + '\n"""',
-      `Responde APENAS com JSON válido, em português europeu: {"pontos": inteiro de 0 a ${max}, "comentario": "duas frases", "bem": ["até 3 pontos fortes"], "melhorar": ["até 3 sugestões concretas"], "erros": [{"erro": "excerto com erro", "correcao": "forma correta"}]}`,
+      `Responde APENAS com JSON válido, em português europeu: {"pontos": inteiro de 0 a ${max}, "comentario": "duas frases", "bem": ["até 3 pontos fortes"], "subir": [{"pontos": inteiro de pontos que ganhava, "o_que": "o que mudar, numa frase curta", "como": "exemplo concreto de frase, feita a partir do que o aluno escreveu"}], "erros": [{"erro": "excerto com erro", "correcao": "forma correta"}]}`,
+      SUBIR_REGRA,
       "Se a resposta não tiver relação com o item, dá 0. Não inventes erros linguísticos."
     ].filter(Boolean).join("\n\n");
   }
@@ -1301,7 +1306,8 @@
       `O texto tem ${n} palavras (limite 200 a 350; o desconto por extensão é calculado à parte).`,
       "Instrução do item: " + strip(item.enunciado),
       'Texto do aluno:\n"""\n' + answer + '\n"""',
-      'Responde APENAS com JSON válido, em português europeu: {"A": 0-10, "B": 0-10, "C": 0-10, "CL": 0-14, "comentario": "duas frases", "bem": ["até 3"], "melhorar": ["até 3 sugestões concretas"], "erros": [{"erro": "excerto", "correcao": "forma correta"}]}'
+      'Responde APENAS com JSON válido, em português europeu: {"A": 0-10, "B": 0-10, "C": 0-10, "CL": 0-14, "comentario": "duas frases", "bem": ["até 3"], "subir": [{"pontos": inteiro de pontos que ganhava, "o_que": "o que mudar, numa frase curta", "como": "exemplo concreto de frase, feita a partir do que o aluno escreveu"}], "erros": [{"erro": "excerto", "correcao": "forma correta"}]}',
+      SUBIR_REGRA
     ].join("\n\n");
   }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
@@ -1311,27 +1317,40 @@
     const total = (n < 80 || A === 0 || B === 0) ? 0 : Math.max(0, A + B + Cc + CL - desconto);
     return { A, B, C: Cc, CL, desconto, total };
   }
-  function aiResultHTML(r, item, n) {
+  const emValores = (p, max) => Math.round((p / max) * 20);
+  const pontosDe = (r, item, n) => item.tipo === "texto" ? scoreTexto(r, n).total : clampN(r.pontos, 0, item.cotacao || 13);
+  /* key: só no treino e na página da folha, para comparar com a tentativa anterior e reescrever */
+  function aiResultHTML(r, item, n, key) {
     const lists = (t, arr) => (arr && arr.length) ? `<p class="small" style="margin:10px 0 0"><b>${t}</b></p><ul>${arr.slice(0, 3).map((x) => `<li>${esc(typeof x === "string" ? x : (x.erro + " → " + x.correcao))}</li>`).join("")}</ul>` : "";
-    let head;
-    if (item.tipo === "texto") {
-      const s = scoreTexto(r, n);
-      head = `<div class="score">${s.total}<span class="small muted"> / 44</span></div>
-        <div class="params"><div>A<b>${s.A}</b></div><div>B<b>${s.B}</b></div><div>C<b>${s.C}</b></div><div>CL<b>${s.CL}</b></div></div>
-        ${s.desconto ? `<p class="small">Desconto por extensão: −${s.desconto}</p>` : ""}${n < 80 ? '<p class="small">Menos de 80 palavras: classificação zero.</p>' : ""}`;
-    } else {
-      const max = item.cotacao || 13;
-      head = `<div class="score">${clampN(r.pontos, 0, max)}<span class="small muted"> / ${max}</span></div>`;
-    }
-    return `<div class="ai-box"><p class="eyebrow" style="color:var(--violet-d)">${ic("sparkle", 'width="16" height="16"')} Correção estimada pela IA</p>${head}
-      ${r.comentario ? `<p style="margin:8px 0 0;font-weight:600">${esc(r.comentario)}</p>` : ""}
-      ${lists("Está bem", r.bem)}${lists("A melhorar", r.melhorar)}${lists("Erros de língua", r.erros)}
-      <p class="small muted" style="margin:10px 0 0">Estimativa orientadora: compara sempre com a proposta de resolução.</p></div>`;
+    const max = item.tipo === "texto" ? 44 : item.cotacao || 13, pts = pontosDe(r, item, n), v = emValores(pts, max);
+    let falta = max - pts;
+    const subir = (Array.isArray(r.subir) ? r.subir : []).filter((x) => x && x.o_que).slice(0, 3)
+      .map((x) => { const p = Math.min(falta, clampN(x.pontos, 0, 10)); falta -= p; return { p, o: String(x.o_que), c: String(x.como || "") }; }).filter((x) => x.p > 0);
+    const s = item.tipo === "texto" ? scoreTexto(r, n) : null;
+    const alvo = pts > 0 ? emValores(pts + subir.reduce((a, x) => a + x.p, 0), max) : v;
+    const ant = key ? (store.get("tentativas", {})[key] || {}).v : null, tem = Array.isArray(ant) && ant.length > 0, u = tem ? ant[ant.length - 1] : 0;
+    return `<div class="ai-box nt">
+      ${tem ? `<p class="nt-antes ${v > u ? "sobe" : ""}">${v > u ? `${icFill("star")} Subiste de ${u} para ${v} valores!` : v === u ? `Continuas nos ${v} valores. Experimenta a primeira mudança da lista.` : `Desta vez deu ${v}; antes tinhas ${u}. Compara o que mudou.`}</p>` : ""}
+      <div class="nt-top"><div class="nt-v"><span>Nota estimada</span><b data-nota="${v}">${v}</b><small>valores · ${pts} de ${max} pontos</small></div>
+        ${alvo > v ? `<span class="nt-seta" aria-hidden="true">${ic("arrow")}</span><div class="nt-v alvo"><span>Podes chegar a</span><b>${alvo}</b><small>com ${subir.length === 1 ? "esta mudança" : `estas ${subir.length} mudanças`}</small></div>` : ""}</div>
+      ${s ? `<div class="params"><div>A<b>${s.A}</b></div><div>B<b>${s.B}</b></div><div>C<b>${s.C}</b></div><div>CL<b>${s.CL}</b></div></div>
+        ${s.desconto ? `<p class="small">Desconto por extensão: −${s.desconto}</p>` : ""}${n < 80 ? '<p class="small">Menos de 80 palavras: classificação zero.</p>' : ""}` : ""}
+      ${r.comentario ? `<p style="margin:10px 0 0;font-weight:600">${esc(r.comentario)}</p>` : ""}
+      ${subir.length ? `<h4 class="nt-h">O que te dá mais pontos</h4><ol class="nt-l">${subir.map((x) => `<li><span class="nt-p">+${x.p}</span><div><b>${esc(x.o)}</b>${x.c ? `<p>${esc(x.c)}</p>` : ""}</div></li>`).join("")}</ol>` : lists("A melhorar", r.melhorar)}
+      ${lists("Está bem", r.bem)}${lists("Erros de língua", r.erros)}
+      ${key && pts < max ? `<div class="nt-acts"><button class="btn btn-primary" type="button" data-act="reescrever">${ic("pen")} Reescrever aqui</button>${fotoBtn("Fotografar a nova versão", true)}</div>` : ""}
+      <p class="small muted" style="margin:12px 0 0">É uma estimativa da IA para treinares, não uma nota oficial.</p></div>`;
+  }
+  function guardaTentativa(key, v, href) {
+    const T = store.get("tentativas", {}), a = T[key] || { v: [] };
+    a.v = a.v.concat(v).slice(-6); a.h = href; a.d = Date.now(); T[key] = a;
+    Object.keys(T).sort((x, y) => T[y].d - T[x].d).slice(30).forEach((k) => delete T[k]);
+    store.set("tentativas", T);
   }
   /* ---------- foto da resposta: a IA lê a letra, o aluno confirma, e só depois se corrige ---------- */
   const temPlus = () => !!(CONTA.perfil && CONTA.perfil.plano === "plus");
   const FOTO_ON = !!C.IA_FOTO;
-  function fotoBtn(txt) { return FOTO_ON ? `<label class="btn btn-soft btn-sm foto-b ai-only" role="button" tabindex="0">${ic("camera")} ${txt || "Fotografar resposta"}<input type="file" accept="image/*" data-foto hidden></label>` : ""; }
+  function fotoBtn(txt, nova, cls) { return FOTO_ON ? `<label class="btn ${cls || "btn-soft btn-sm"} foto-b ai-only" role="button" tabindex="0">${ic("camera")} ${txt || "Fotografar resposta"}<input type="file" accept="image/*" data-foto${nova ? " data-nova" : ""} hidden></label>` : ""; }
   function abrirPlus(que) {
     GC.event("plus-" + que);
     const M = { foto: ["Já usaste a foto de oferta", "As fotos da resposta fazem parte do Nota20+, que está quase a chegar. Até lá, podes escrever ou ditar a resposta e pedir a correção na mesma."],
@@ -1356,19 +1375,22 @@
   async function lerFoto(input) {
     const file = input.files && input.files[0]; input.value = "";
     if (!file) return;
+    const nova = input.hasAttribute("data-nova");
     const q = input.closest(".q"), ta = $("textarea", q), slot = $(".foto-slot", q), lb = input.closest(".foto-b"); if (!q || !ta || !slot || lb.classList.contains("a-ler")) return;
     if (CONTA.on && !CONTA.user) { openLogin("ia"); return; }
     lb.classList.add("a-ler"); slot.innerHTML = `<div class="fb info"><span class="typing"><i></i><i></i><i></i></span> A preparar a fotografia…</div>`;
+    if (nova) slot.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
     try {
       const im = await fotoReduz(file);
       slot.innerHTML = `<div class="foto-l ph-no-capture"><span class="foto-im"><img src="${im.url}" alt="Fotografia da tua resposta"><i></i></span><div><b>A ler a tua letra…</b><span>Demora uns segundos.</span></div></div>`;
       const t = (await CONTA.foto({ media_type: "image/jpeg", data: im.data })).trim();
       if (!ta.isConnected) return;
-      const antes = ta.value.trim();
+      const antes = nova ? "" : ta.value.trim();
       ta.value = antes ? antes + "\n\n" + t : t;
       ta.dispatchEvent(new Event("input", { bubbles: true })); ta.style.height = "auto"; ta.style.height = Math.min(640, ta.scrollHeight + 6) + "px";
+      const ou = $(".fl-ou", q); if (ou) ou.textContent = "O que o Lince leu";
       const duv = (t.match(/\[\?\]/g) || []).length;
-      slot.innerHTML = `<div class="foto-l ok ph-no-capture"><span class="foto-im"><img src="${im.url}" alt="Fotografia da tua resposta"></span><div><b>Confirma se li bem</b><span>${duv ? `Não consegui ler ${duv === 1 ? "uma palavra: está marcada" : `${duv} palavras: estão marcadas`} com [?]. ` : ""}Corrige o que eu tiver lido mal; os teus erros ficaram como estavam.${antes ? " Juntei esta página ao que já tinhas." : " Tens outra página? Fotografa-a a seguir."}</span></div></div>`;
+      slot.innerHTML = `<div class="foto-l ok ph-no-capture"><span class="foto-im"><img src="${im.url}" alt="Fotografia da tua resposta"></span><div><b>Confirma se li bem</b><span>${duv ? `Não consegui ler ${duv === 1 ? "uma palavra: está marcada" : `${duv} palavras: estão marcadas`} com [?]. ` : ""}Corrige o que eu tiver lido mal; os teus erros ficaram como estavam.${antes ? " Juntei esta página ao que já tinhas." : " Tens outra página? Fotografa-a a seguir."}</span></div></div>${$(".ai-slot", q) ? `<button type="button" class="btn btn-primary foto-ver" data-act="ai-fix">${ic("sparkle")} Ver a minha nota</button>` : ""}`;
       haptic("ok"); GC.event("foto-lida");
     } catch (e) {
       const c = e && e.code;
@@ -1383,21 +1405,30 @@
     const slot = $(".ai-slot", el);
     const n = wordCount(answer);
     if (n < 5) { slot.innerHTML = `<div class="fb info">Escreve primeiro a tua resposta.</div>`; return; }
-    if (!canUse("correcao")) { openPaywall("correcao"); return; }
+    if (!canUse("correcao")) { openPaywall(store.get("tentativas", {})[key] ? "subir" : "correcao"); return; }
     if (precisaLoginIA()) return;
-    const btn = $('[data-act="ai-fix"]', el);
-    btn.disabled = true;
+    const btn = $('[data-act="ai-fix"]', el), bts = $$('[data-act="ai-fix"]', el);
+    bts.forEach((b) => { b.disabled = true; });
     slot.innerHTML = `<div class="fb info"><span class="typing"><i></i><i></i><i></i></span> A corrigir com os critérios oficiais…</div>`;
     try {
       const r = await AI.json(item.tipo === "texto" ? promptTexto(item, answer, n) : promptAberta(item, answer));
-      slot.innerHTML = aiResultHTML(r || {}, item, n);
+      slot.innerHTML = aiResultHTML(r || {}, item, n, key);
+      if (r) {
+        const v = emValores(pontosDe(r, item, n), item.tipo === "texto" ? 44 : item.cotacao || 13), ant = (store.get("tentativas", {})[key] || { v: [] }).v, topo = $(".nt", slot), nb = $("[data-nota]", slot);
+        guardaTentativa(key, v, location.hash.split("/")[0] === "#foto" ? "#foto/" + key : location.hash);
+        GC.event("correcao-nota", { tentativa: ant.length + 1 });
+        const vb = $(".foto-ver", el); if (vb) vb.remove();
+        if (topo) requestAnimationFrame(() => topo.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }));
+        if (nb && !REDUCED) { nb.textContent = "0"; sobe(nb, v, 900); }
+        if (ant.length && v > ant[ant.length - 1]) { haptic("festa"); if (!REDUCED) setTimeout(() => { const [cx, cy] = centerOf(nb); confetti(cx, cy, 40); }, 900); }
+      }
       if (item.tipo === "texto" && r) { st.g3 = st.g3.concat(scoreTexto(r, n).total / 44).slice(-5); store.set("g3", st.g3); }
       consume("correcao");
       const [x, y] = centerOf(btn); addXP(5, "ai:" + key, x, y - 20);
       packNudge("correcao");
     } catch (e) {
-      slot.innerHTML = `<div class="fb info">${erroIA(e, "correcao") || "Não foi possível corrigir agora. Tenta de novo ou vê a proposta de resolução."}</div>`;
-    } finally { btn.disabled = false; }
+      slot.innerHTML = `<div class="fb info">${erroIA(e, "correcao") || "Não foi possível corrigir agora. Tenta de novo daqui a pouco."}</div>`;
+    } finally { bts.forEach((b) => { b.disabled = false; }); }
   }
 
   /* ============================================================
@@ -1405,7 +1436,7 @@
      ============================================================ */
   let currentView = "inicio";
   let timerInt = null;
-  const TAB_DE = { inicio: "inicio", precos: "inicio", estudar: "estudar", cabula: "estudar", treino: "treinar", exercicios: "treinar", desafio: "treinar", revisao: "treinar", erros: "treinar", diagnostico: "treinar", exames: "exames", simulado: "exames", provaveis: "exames" };
+  const TAB_DE = { inicio: "inicio", precos: "inicio", estudar: "estudar", cabula: "estudar", treino: "treinar", foto: "treinar", exercicios: "treinar", desafio: "treinar", revisao: "treinar", erros: "treinar", diagnostico: "treinar", exames: "exames", simulado: "exames", provaveis: "exames" };
   function tabSet(v) { const k = TAB_DE[v] || "mais"; $$(".tabbar [data-tab]").forEach((a) => { if (a.dataset.tab === k) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
   function setNav(v) { $$("[data-nav]").forEach((a) => { if (a.dataset.nav === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
 
@@ -1485,7 +1516,7 @@
     else if (view.startsWith("t-")) renderTopic(view.slice(2));
     else if (view.startsWith("e-")) renderExam(view.slice(2));
     if (/^[tme]-/.test(view)) { const h1 = app.querySelector("h1"); store.set("ultimo", { h: "#" + view, tit: h1 ? h1.textContent.trim().slice(0, 80) : "" }); }
-    else ({ inicio: renderHome, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
+    else ({ inicio: renderHome, foto: renderFoto, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
     {
       const UP = { plano: "plano", provaveis: "provaveis", exames: "exames", media: "media", conta: "conta" }[view];
       const w = UP && !unlocked() ? app.querySelector(".wrap") : null;
@@ -1540,16 +1571,22 @@
     ];
     const IA_SUG = ["Explica-me Os Maias em 5 pontos", "Corrige o meu texto de opinião", "Faz-me 5 perguntas de funções sintáticas", "Qual é a diferença entre Caeiro e Reis?"];
     app.innerHTML = `
-    <section class="hm-top">
+    ${novo ? `<section class="hv"><div class="wrap hv-g">
+        <div class="hv-t">${fd ? `<span class="hv-cd">Faltam ${fd} dias para o exame</span>` : ""}
+          <h1>Que nota dava o exame à tua resposta?</h1>
+          <p>Escreve à mão, tira foto e descobre. O Lince corrige com os critérios do exame de Português e mostra-te o que mudar para subir.</p>
+          <div class="hv-b"><a class="btn btn-yellow btn-shine" href="${FOTO_ON ? "#foto" : "#t-texto-opiniao/exercicios"}">${ic("camera")} Corrigir a minha folha</a><a class="hv-l" href="#diagnostico">Ou faz o diagnóstico de 2 minutos</a></div>
+          <p class="hv-g1">A primeira correção é grátis, só com o teu email.</p>${madeBy("hv-made")}</div>
+        ${folhaHTML()}
+      </div></section>
+    <section class="section hm-sec"><div class="wrap"><ol class="hv-p">
+        <li><b>Escreves no caderno</b><span>Uma pergunta nossa ou a do teu professor.</span></li>
+        <li><b>Tiras foto</b><span>O Lince passa a tua letra a texto e tu confirmas.</span></li>
+        <li><b>Vês a nota</b><span>Critério a critério, como no exame.</span></li>
+        <li><b>Reescreves e sobes</b><span>As mudanças vêm por ordem de pontos.</span></li></ol></div></section>` : ""}
+    <section class="hm-top"${novo ? " hidden" : ""}>
       <div class="wrap">
-        ${novo ? `<div class="hm-hi rv">
-            <div><span class="pill"><span class="dot"></span>Português · 10.º ao 12.º · Exame ${C.PROVA}</span>
-              <h1>Olá! Por onde queres <span class="grad-text">começar</span>?</h1>
-              <p class="lead">Resumos, ${nExercicios} exercícios com resolução, ${REAL.length} exames nacionais resolvidos e o Lince, o explicador com IA. Tudo organizado para os testes e para o exame.</p>
-              <div class="row"><a class="btn btn-primary btn-shine" href="#diagnostico">${ic("target")} Diagnóstico de 2 minutos</a><a class="btn btn-ghost" href="#plano">${ic("calendar")} Criar o meu plano</a></div>
-              <p class="hero-gratis">Grátis e sem conta. Para teres tudo até ao exame: ${C.PRECO}, pagamento único${C.GARANTIA_DIAS ? `, com garantia de ${C.GARANTIA_DIAS} dias` : ""}.</p>${testeDisp() ? `<button class="hero-teste" type="button" data-act="teste">${icFill("bolt")}<span><b>Experimenta tudo 7 dias grátis</b> · sem cartão</span>${ic("arrow")}</button>` : ""}${madeBy("hm-made")}</div>
-            <div class="hm-lince">${lince()}</div>
-          </div>`
+        ${novo ? ""
         : `<div class="hm-hi back rv">
             <div><h1>Olá de novo! 👋</h1><p class="lead">Em que vamos trabalhar hoje?</p></div>
             <div class="hm-stats">
@@ -1559,15 +1596,16 @@
             </div>
           </div>
           ${hojeHTML(fd)}
+          ${folhaCartao()}
           ${ult && ult.h ? `<a class="hm-cont rv" href="${esc(ult.h)}"><span class="ic bg-blue">${ic("arrow")}</span><span><small>Continua onde paraste</small><b>${esc(ult.tit || "O teu último tema")}</b></span><span class="btn btn-primary btn-sm">Continuar</span></a>` : ""}`}
       </div>
     </section>
 
-    ${novo ? demoHTML() : ""}
+    ${novo ? previsaoTeaser() : ""}
 
     <section class="section hm-sec" id="comecar">
       <div class="wrap">
-        <h2 class="hm-h">${ic("compass", 'width="22" height="22"')} O que queres fazer?</h2>
+        <h2 class="hm-h">${ic("compass", 'width="22" height="22"')} ${novo ? "Tudo o resto que precisas até ao exame" : "O que queres fazer?"}</h2>
         <div class="hm-acts">
           ${ACTS.map(([c, i, t, d, h]) => `<a class="hm-act ${c} rv" href="${h}"><span class="ic bg-${c}">${ic(i)}</span><b>${t}</b><small>${d}</small><span class="go">${ic("arrow")}</span></a>`).join("")}
         </div>
@@ -1633,38 +1671,86 @@
     </section>`;
     const f = document.getElementById("hm-ia");
     if (f) f.addEventListener("submit", (e) => { e.preventDefault(); hmPerguntar($("#hm-ask").value); });
-    vsaraLoop(); demoLiga();
+    vsaraLoop(); folhaLiga();
   }
-  /* exemplo da correção com IA (identificado como exemplo): a caneta sublinha e a nota sobe */
-  function demoHTML() {
-    return `<section class="section hm-sec"><div class="wrap"><div class="demo-ia" id="demo-ia">
-      <div class="dm-txt"><span class="dm-tag">Exemplo: excerto de um texto de opinião</span>
-        <p>Na minha opinião, <mark class="ok" data-n="Tese clara logo no início">as redes sociais aproximam-nos</mark> de quem está longe. <mark class="ok" data-n="Bom exemplo concreto">Durante a pandemia, foi por videochamada que muitos avós viram os netos.</mark> <mark class="no" data-n="Repetição: escolhe «mas» ou «no entanto»">Mas, no entanto,</mark> <mark class="no" data-n="Falta explicar porquê, com um exemplo">também têm coisas más</mark>, por isso devemos usá-las com medida.</p>
-        <p class="dm-nota" aria-live="off"></p></div>
-      <div class="dm-res"><span class="eyebrow">${ic("sparkle", 'width="16" height="16"')} O Lince corrige</span>
-        <div class="dm-score"><b>38</b><span>/44</span></div>
-        <div class="dm-par"><span>A<b>9</b></span><span>B<b>9</b></span><span>C<b>8</b></span><span>CL<b>12</b></span></div>
-        <p>Vês a nota por critério do exame e o que mudar para subir.</p>
-        <a class="btn btn-primary btn-sm" href="#t-texto-opiniao/exercicios">Corrigir um texto meu ${ic("arrow")}</a><small>A primeira correção é grátis. A nota é uma estimativa.</small></div>
-    </div></div></section>`;
+  /* ---------- «Que nota dava o exame à tua resposta?»: folha de exemplo, cartão e página ---------- */
+  const FOLHA = [
+    { v: 13, p: [7, 6, 7, 9], t: ["As redes sociais ", ["aproximam as pessoas", "ok"], ". ", ["Mas, no entanto,", "no"], " também têm ", ["coisas más", "no"], ", por isso devemos usá-las com medida."],
+      n: [["no", "«Mas» e «no entanto» dizem o mesmo"], ["no", "Que coisas? Falta um exemplo"]] },
+    { v: 17, p: [9, 9, 8, 12], t: ["As redes sociais aproximam as pessoas: ", ["na pandemia, muitos avós só viram os netos por videochamada", "ok"], ". No entanto, ", ["roubam-nos a conversa à mesa", "ok"], ", por isso devemos usá-las com medida."],
+      n: [["ok", "Exemplo concreto"], ["ok", "Contra-argumento claro"]] }
+  ];
+  function folhaMiolo(i) {
+    const F = FOLHA[i];
+    return `<p class="fh-t">${F.t.map((x) => typeof x === "string" ? x : `<mark class="${x[1]}">${x[0]}</mark>`).join("")}</p>
+      <ul class="fh-n">${F.n.map(([c, x]) => `<li class="${c}">${ic(c === "ok" ? "check" : "pen")}${x}</li>`).join("")}</ul>`;
   }
-  function demoLiga() {
-    const d = document.getElementById("demo-ia"); if (!d) return;
-    const ms = $$("mark", d), nota = $(".dm-nota", d), sc = $(".dm-score b", d);
-    if (REDUCED || !("IntersectionObserver" in window)) { ms.forEach((m) => m.classList.add("on")); nota.textContent = "Tese clara e um bom exemplo. Falta desenvolver o segundo argumento."; d.classList.add("fim"); return; }
-    sc.textContent = "0";
-    const PASSO = [11, 21, 30, 38];
+  function folhaHTML() {
+    return `<div class="fh" id="folha" data-v="0"><div class="fh-p"><span class="fh-ex">Exemplo</span><div class="fh-m">${folhaMiolo(0)}</div>
+        <div class="fh-s" aria-label="Nota estimada do exemplo"><b>13</b><span>valores</span></div></div>
+      <div class="fh-tg" role="group" aria-label="Versões do exemplo"><button type="button" data-act="folha-v" data-v="0" aria-pressed="true">1.ª versão</button><button type="button" data-act="folha-v" data-v="1" aria-pressed="false">Depois de reescrever</button></div></div>`;
+  }
+  function folhaVersao(d, i, auto) {
+    if (!auto) d.dataset.mexeu = "1";
+    if (+d.dataset.v === i) return;
+    d.dataset.v = i; $$("button", d).forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
+    const m = $(".fh-m", d), sc = $(".fh-s b", d);
+    d.classList.remove("on"); m.innerHTML = folhaMiolo(i);
+    if (REDUCED) { sc.textContent = FOLHA[i].v; d.classList.add("on"); return; }
+    void d.offsetWidth; d.classList.add("on"); sobe(sc, FOLHA[i].v, 800);
+  }
+  function folhaLiga() {
+    const d = document.getElementById("folha"); if (!d) return;
+    if (REDUCED || !("IntersectionObserver" in window)) { d.classList.add("on"); return; }
     const o = new IntersectionObserver((es) => {
-      if (!es[0].isIntersecting) return; o.disconnect();
-      ms.forEach((m, i) => setTimeout(() => {
-        if (!d.isConnected) return;
-        m.classList.add("on"); nota.className = "dm-nota on " + (m.classList.contains("ok") ? "ok" : "no"); nota.textContent = m.dataset.n;
-        sobe(sc, PASSO[i], 650);
-        if (i === ms.length - 1) d.classList.add("fim");
-      }, 500 + i * 1100));
-      setTimeout(() => { if (d.isConnected) { nota.className = "dm-nota on"; nota.textContent = "Tese clara e um bom exemplo. Falta desenvolver o segundo argumento."; } }, 500 + ms.length * 1100 + 900);
-    }, { threshold: 0.45 });
+      if (!es[0].isIntersecting) return; o.disconnect(); d.classList.add("on");
+      setTimeout(() => { if (d.isConnected && !d.dataset.mexeu) folhaVersao(d, 1, true); }, 3800);
+    }, { threshold: 0.4 });
     o.observe(d);
+  }
+  /* cartão para quem já usa a app: lembra a última nota e convida a passá-la */
+  function folhaCartao() {
+    if (!FOTO_ON) return "";
+    const T = store.get("tentativas", {}), k = Object.keys(T).filter((x) => T[x].v && T[x].v.length).sort((a, b) => T[b].d - T[a].d)[0], u = k ? T[k].v[T[k].v.length - 1] : null;
+    const volta = u !== null && u < 20;
+    return `<a class="fc rv" href="${volta ? esc(T[k].h || "#foto") : "#foto"}"><span class="fc-n" aria-hidden="true"><b>${volta ? u : 13}</b>${ic("arrow")}<b>${volta ? "?" : 17}</b></span>
+      <span class="fc-t"><b>${volta ? `A tua última resposta teve ${u} valores` : "Que nota dava o exame à tua resposta?"}</b><small>${volta ? "Reescreve com as mudanças do Lince e vê quanto sobes." : "Tira foto à folha e vê a nota e o que mudar para subir."}</small></span>
+      <span class="btn btn-yellow btn-sm">${ic("camera")} ${volta ? "Tentar subir" : "Fotografar folha"}</span></a>`;
+  }
+  const FOLHA_EX = [
+    ["foto-meu", "pen", "A minha pergunta", "Do teste, do manual ou do professor"],
+    ["t-texto-opiniao-4", "type", "Texto de opinião", "Usar IA nos trabalhos de casa"],
+    ["t-apreciacao-critica-5", "file", "Apreciação crítica", "Um cartoon sobre telemóveis à mesa"],
+    ["t-os-maias-1", "book", "Resposta curta", "Os Maias: Carlos e Eusebiozinho"]
+  ];
+  const TIPOS_MEU = { curta: ["Resposta curta", { tipo: "aberta", cotacao: 13 }], opiniao: ["Texto de opinião", { tipo: "texto", cotacao: 44, generoAlvo: "texto de opinião" }], critica: ["Apreciação crítica", { tipo: "texto", cotacao: 44, generoAlvo: "apreciação crítica" }] };
+  function renderFoto() {
+    const k = decodeURIComponent(location.hash).split("/")[1] || "", sel = FOLHA_EX.some((x) => x[0] === k) ? k : "";
+    const meu = store.get("fotoMeu", null);
+    let it = null;
+    if (sel === "foto-meu") { if (meu && meu.en && TIPOS_MEU[meu.t]) it = { ...TIPOS_MEU[meu.t][1], enunciado: esc(meu.en).replace(/\n/g, "<br>"), criterios: [], resolucao: "" }; }
+    else if (sel) { const e = itemIndex().get(sel); it = e && e.item; }
+    const form = sel === "foto-meu" && !it;
+    if (it) reg(sel, it, { folha: true });
+    app.innerHTML = `<div class="wrap fl" style="padding-bottom:60px">
+      <div class="page-head"><h1>Que nota dava o exame à tua resposta?</h1><p>Tira foto à tua folha. O Lince lê a tua letra, dá-te a nota pelos critérios do exame e diz-te o que mudar para subir.</p></div>
+      <h2 class="fl-h">O que vais corrigir?</h2>
+      <div class="fl-ex">${FOLHA_EX.map(([x, i, t, d]) => `<a href="#foto/${x}" ${x === sel ? 'aria-current="true"' : ""}><i>${ic(i)}</i><b>${t}</b><small>${d}</small></a>`).join("")}</div>
+      <div id="q-passo" class="fl-passo">${form ? `<form class="card form" id="meu-form"><h2 class="fl-h">Qual é a pergunta?</h2>
+          <label class="lbl" for="meu-en">Escreve ou cola o enunciado</label><textarea id="meu-en" rows="4" maxlength="3000" required placeholder="Ex.: Explica a importância do episódio do Velho do Restelo.">${esc((meu && meu.en) || "")}</textarea>
+          <fieldset class="fl-tipo"><legend>Que tipo de resposta é?</legend>${Object.entries(TIPOS_MEU).map(([v, [t]], i) => `<label><input type="radio" name="meu-t" value="${v}" ${i === 0 ? "checked" : ""}><span>${t}</span></label>`).join("")}</fieldset>
+          <button class="btn btn-primary" type="submit">Continuar ${ic("arrow")}</button></form>`
+        : it ? `${sel === "foto-meu" ? `<button class="btn btn-soft btn-sm" type="button" id="meu-outra">${ic("pen")} Mudar a pergunta</button>` : ""}${renderItem(it, sel, "1", { folha: true })}` : ""}</div>
+      ${it || form ? "" : `<div class="fl-dem">${folhaHTML()}<div><h2 class="fl-h">Do 13 para o 17, com duas mudanças</h2><p>A seguir à nota, vês as mudanças que valem mais pontos. Reescreves, voltas a pedir a correção e a app diz-te quanto subiste.</p><p class="small muted">Grátis: 1 foto e 1 correção, só com o teu email. A foto não fica guardada.</p></div></div>`}
+    </div>`;
+    const fm = document.getElementById("meu-form"), ot = document.getElementById("meu-outra");
+    if (fm) fm.addEventListener("submit", (e) => {
+      e.preventDefault(); const en = $("#meu-en").value.trim(); if (en.length < 8) { $("#meu-en").focus(); return; }
+      const m = { en, t: fm.elements["meu-t"].value }, T = store.get("tentativas", {}); delete T["foto-meu"]; store.set("tentativas", T);
+      store.set("fotoMeu", m); saveDraft("foto-meu", ""); GC.event("folha-minha"); route();
+    });
+    if (ot) ot.addEventListener("click", () => { store.set("fotoMeu", { ...meu, t: "" }); route(); });
+    folhaLiga();
   }
   function sobe(el, ate, dur) {
     const de = +el.textContent || 0, t0 = performance.now();
@@ -1959,6 +2045,7 @@
       ${streakWarnHTML()}
       ${manualHTML()}
       ${continuaHTML()}
+      ${folhaCartao()}
       ${fracoHTML()}
       <div class="filters" role="group" aria-label="Filtrar por grupo">
         ${[["todos", "Todos"], ["I", "Grupo I · Literária"], ["II", "Grupo II · Gramática"], ["III", "Grupo III · Escrita"]].map(([v, t]) => `<button type="button" data-act="filter" data-v="${v}" aria-pressed="${f === v}">${t}</button>`).join("")}
@@ -2904,7 +2991,7 @@
      ============================================================ */
   const SIDE = [
     ["Organizar", [["plano", "#plano", "compass", "Plano até ao exame"], ["testes", "#testes", "calendar", "Teste da escola"], ["pausa", "#pausa", "leaf", "Foco e pausa"]]],
-    ["Estudar", [["estudar", "#estudar", "book", "Tópicos"], ["exercicios", "#exercicios", "pen", "Exercícios"], ["desafio", "#desafio", "bolt", "Desafio do dia"], ["treino", "#treino", "target", "Treino rápido"], ["revisao", "#revisao", "layers", "Revisão"], ["erros", "#erros", "check", "Os meus erros"]]],
+    ["Estudar", [["foto", "#foto", "camera", "Corrigir folha"], ["estudar", "#estudar", "book", "Tópicos"], ["exercicios", "#exercicios", "pen", "Exercícios"], ["desafio", "#desafio", "bolt", "Desafio do dia"], ["treino", "#treino", "target", "Treino rápido"], ["revisao", "#revisao", "layers", "Revisão"], ["erros", "#erros", "check", "Os meus erros"]]],
     ["Exame", [["exames", "#exames", "file", "Exames resolvidos"], ["simulado", "#simulado", "timer", "Simulado"], ["provaveis", "#provaveis", "flame", "Prováveis 2027"], ["media", "#media", "trophy", "Média e entrada"]]],
     ["Mais", [["duvidas", "#duvidas", "sparkle", "Lince IA"], ["ranking", "#ranking", "trophy", "Ranking"], ["precos", "#precos", "crown", "Preços"], ["parcerias", "#parcerias", "star", "Parcerias"]]],
   ];
@@ -3936,7 +4023,7 @@
   let modalCamada = null;
   document.addEventListener("change", (e) => { const t = e.target; if (t && t.matches && t.matches("input[data-foto]")) lerFoto(t); });
   document.addEventListener("keydown", (e) => { const t = e.target; if ((e.key === "Enter" || e.key === " ") && t.matches && t.matches(".foto-b")) { e.preventDefault(); $("input", t).click(); } });
-  document.addEventListener("click", (e) => { const l = e.target.closest && e.target.closest(".foto-b"); if (l && CONTA.on && !CONTA.user) { e.preventDefault(); openLogin("ia"); } }, true);
+  document.addEventListener("click", (e) => { const l = e.target.closest && e.target.closest(".foto-b"); if (l && CONTA.on && !CONTA.user) { e.preventDefault(); openLogin("foto"); } }, true);
   function openModal(html) {
     modalRoot.innerHTML = `<div class="modal-bg" data-act="modal-close-bg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
     if (!modalCamada) modalCamada = abrirCamada(() => { modalCamada = null; closeModal(true, true); });
@@ -5067,6 +5154,8 @@
         used.ex = used.chat = used.fix = 0; store.set("used", used); counted.clear(); store.set("counted", []);
         route(); break;
       case "retry":
+      case "reescrever": { const ta = $("textarea", q); if (ta) { ta.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" }); ta.focus({ preventScroll: true }); } GC.event("reescrever"); break; }
+      case "folha-v": { const d = a.closest(".fh"); if (d) folhaVersao(d, +a.dataset.v); break; }
       case "redo": {
         /* refazer a pergunta: escolha múltipla e companhia (retry) ou resposta aberta / texto (redo) */
         if (act === "redo") {
