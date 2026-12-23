@@ -1597,6 +1597,11 @@
             <span class="vsara-ph" style="background-image:url(assets/video/${k}-capa.jpg)"><video muted loop playsinline preload="none" poster="assets/video/${k}-capa.jpg" data-src="assets/video/${k}-loop.mp4" aria-hidden="true"></video><span class="vsara-play">▶</span></span>
             <b>${nome} <em class="vs-parc">Parceria</em></b><small>Mostra ${d}</small></button>`).join("")}</div>`;
   /* ---------- página de quem ainda não tem conta ---------- */
+  /* em que provas saiu cada tema (dados de historico.js) */
+  const provasSaiu = () => { const tem = (p, ids) => ids.some((i) => i in p.lit || p.gram.includes(i)); return [
+    ["Funções sintáticas", H.provas.map((p) => tem(p, ["funcoes-sintaticas"]))],
+    ["Fernando Pessoa", H.provas.map((p) => tem(p, ["pessoa-ortonimo", "heteronimos", "mensagem"]))],
+    ["Texto de opinião", H.provas.map((p) => p.g3 === "texto de opinião")]]; };
   function renderLanding() {
     const fd = exameDate && exameDate > new Date() ? Math.ceil((exameDate - new Date()) / 864e5) : 0;
     const t7 = testeDisp(), voltou = st.xp > 0 || store.get("ultimo", null);
@@ -1610,7 +1615,7 @@
     app.innerHTML = `<div class="ld">
     <section class="ld-top"><div class="wrap ld-g">
         <div class="ld-t"><h1>Sobe a tua nota a Português.</h1>
-          <p>Estuda a matéria, treina com exames resolvidos e tira foto às tuas respostas para saberes que nota tinhas. Do 10.º ano ao exame nacional.</p>
+          <p>Treina com perguntas de exames anteriores, analisadas ao detalhe, e tira foto às tuas respostas para saberes que nota tinhas. Do 10.º ano ao exame nacional.</p>
           <div class="ld-b">${cta("ld-big")}<a class="ld-how" href="#como-funciona">Ver como funciona</a></div>
           <p class="ld-n">${nota}</p>
           ${voltou ? `<a class="ld-volta" href="#estudar">Já andavas a estudar aqui? <b>Continua onde paraste</b></a>` : ""}</div>
@@ -1618,6 +1623,14 @@
       </div>
       <div class="wrap"><ul class="ld-f"><li><b>19,5</b><span>a nota no exame do aluno do Técnico que fez a app</span></li><li><b>${REAL.length}</b><span>exames nacionais resolvidos item a item</span></li><li><b>${nExercicios}</b><span>exercícios com resolução</span></li>${fd ? `<li><b>${fd}</b><span>dias até ao exame de Português</span></li>` : ""}</ul></div>
     </section>
+
+    <section class="ld-s lp" id="perguntas"><div class="wrap">
+        <img src="assets/img/provas.webp" width="760" height="713" alt="Exames de Português de 2020 a 2026 com uma lupa dourada por cima" loading="lazy">
+        <div><h2>É aos exames que muitos professores vão buscar perguntas.</h2>
+          <p>Nós analisámos ${H.provas.length} provas, de 2020 a 2026, e resolvemos ${REAL.reduce((a, e) => a + e.grupos.reduce((b, g) => b + g.partes.reduce((c, p) => c + p.itens.length, 0), 0), 0)} perguntas uma a uma. Sabes o que mais sai e o que dá pontos em cada resposta.</p>
+          <dl class="lp-g">${provasSaiu().map(([n, a]) => `<div><dt>${n}</dt><dd><span aria-hidden="true">${a.map((x) => `<i class="${x ? "s" : ""}"></i>`).join("")}</span>${a.filter(Boolean).length} em ${a.length} provas</dd></div>`).join("")}</dl>
+          <div class="ld-b"><a class="btn btn-ouro ld-big" href="exames-por-tema/">Ver perguntas de exame</a><a class="ld-lk" href="#provaveis">O que mais sai</a></div></div>
+      </div></section>
 
     <section class="ld-s" id="como-funciona"><div class="wrap">
         <h2>Três passos, sempre pela mesma ordem</h2>

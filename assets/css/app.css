@@ -4268,3 +4268,10 @@ body.ld-on { padding-bottom: 0 !important; } body.ld-on .foot { margin-bottom: 0
 .pwn-o a.pw-pt-o, .pwn-o a.pw-pt-o :is(b, span) { font-size: 1rem; } .tu-r .btn + p { margin: 12px 0 0; }
 body:has(.tc) #ia-fab { display: none; }
 @media (max-width: 860px) { .tc { padding: 16px 0 22px; } .tc-h p { font-size: .98rem; line-height: 1.45; margin-bottom: 12px; } .tc-p { height: 340px; } .tc-i { top: 26px; } .tc-t b { font-size: 1.32rem; } .tc-t span { font-size: .95rem; min-height: 0; } }
+
+/* ---------- página inicial: perguntas de exame ---------- */
+.lp > .wrap { display: grid; grid-template-columns: .92fr 1.08fr; gap: 64px; align-items: center; } .lp img { width: 100%; height: auto; } .lp h2 { margin-bottom: 18px; } .lp h2 + p { margin: 0 0 26px; font-size: 1.14rem; line-height: 1.6; color: var(--muted); font-weight: 500; max-width: 34em; }
+.lp-g { margin: 0; display: grid; } .lp-g > div { display: grid; grid-template-columns: 11em 1fr; gap: 16px; align-items: center; padding: 13px 0; border-top: 1px solid var(--line); } .lp-g > div:last-child { border-bottom: 1px solid var(--line); } .lp-g dt { font-weight: 800; } .lp-g dd { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; } .lp-g span { display: flex; gap: 6px; } .lp-g i { width: 18px; height: 24px; border-radius: 4px; background: var(--bg-2); } .lp-g i.s { background: linear-gradient(180deg, #f2c65f, #d99a2a); }
+.lp .ld-b { margin: 28px 0 0; } .lp .ld-lk { align-self: center; padding: 12px 0; }
+@media (max-width: 860px) { .lp > .wrap { grid-template-columns: minmax(0, 1fr); gap: 18px; } .lp img { max-width: 320px; margin: 0 auto; } .lp h2 + p { font-size: 1.05rem; } .lp-g > div { grid-template-columns: 1fr; gap: 7px; } .lp-g i { width: 17px; } }
+@media (max-width: 860px) { .lp > .wrap > div { min-width: 0; } .lp-g > div { grid-template-columns: minmax(0, 1fr); } .lp-g dd { gap: 8px; font-size: .95rem; } .lp-g span { gap: 4px; } .lp-g i { width: 15px; height: 21px; } }
