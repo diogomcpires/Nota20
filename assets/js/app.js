@@ -1614,7 +1614,7 @@
     ];
     app.innerHTML = `<div class="ld">
     <section class="ld-top"><div class="wrap ld-g">
-        <div class="ld-t"><p class="ld-27">A app de Português para o exame de 2027</p><h1>Sobe a tua nota a Português.</h1>
+        <div class="ld-t"><p class="ld-27">A app para o exame de 2027. <b>Já ajudou mais de 200 alunos.</b></p><h1>Sobe a tua nota a Português.</h1>
           <p>Treina com perguntas de exames anteriores, analisadas ao detalhe, e tira foto às tuas respostas para saberes que nota tinhas. Do 10.º ano ao exame nacional.</p>
           <div class="ld-b">${cta("ld-big")}<a class="ld-how" href="#como-funciona">Ver como funciona</a></div>
           <p class="ld-n">${nota}</p>
