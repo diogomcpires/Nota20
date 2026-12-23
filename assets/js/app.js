@@ -1554,6 +1554,7 @@
       const w = UP && !unlocked() ? app.querySelector(".wrap") : null;
       if (w && !w.querySelector(".upsell")) w.insertAdjacentHTML("beforeend", upsellHTML(UP).replace("upsell up2 rv", "upsell up2"));
     }
+    document.body.classList.toggle("ld-on", view === "inicio" && semConta());
     enhance(app);
     renderPromo();
     if (anchor) {
@@ -1582,7 +1583,74 @@
   /* ---------- Início ---------- */
   const groupColor = { I: "bg-violet", II: "bg-blue", III: "bg-coral" };
 
+  /* visitante: sem sessão iniciada, sem acesso desbloqueado e sem sessão guardada (evita mostrar a página errada enquanto a conta carrega) */
+  const semConta = () => {
+    if (!CONTA.on || CONTA.user || unlocked()) return false;
+    try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token$/.test(localStorage.key(i))) return false; } catch (e) { /* sem armazenamento */ }
+    return true;
+  };
+  const videosHTML = () => `<div class="vsara rv">${[["sara", "Sara", "o plano até ao exame, os temas e os prováveis", "da"], ["edu", "Edu", "os testes da escola, o Exame Previsto e os exames resolvidos", "do"], ["mary", "Mary", "como estuda na app para os testes e o exame", "da"], ["bia", "Bia", "os resumos, a escrita, os exames resolvidos e as simulações", "da"]].map(([k, nome, d, art]) => `<button class="vsara-card" type="button" data-act="video-aluno" data-v="${k}" aria-label="Ver o vídeo ${art} ${nome} com som">
+            <span class="vsara-ph" style="background-image:url(assets/video/${k}-capa.jpg)"><video muted loop playsinline preload="none" poster="assets/video/${k}-capa.jpg" data-src="assets/video/${k}-loop.mp4" aria-hidden="true"></video><span class="vsara-play">▶</span></span>
+            <b>${nome} <em class="vs-parc">Parceria</em></b><small>Mostra ${d}</small></button>`).join("")}</div>`;
+  /* ---------- página de quem ainda não tem conta ---------- */
+  function renderLanding() {
+    const fd = exameDate && exameDate > new Date() ? Math.ceil((exameDate - new Date()) / 864e5) : 0;
+    const t7 = testeDisp(), voltou = st.xp > 0 || store.get("ultimo", null);
+    const cta = (cls = "") => t7 ? `<button class="btn btn-ouro ${cls}" type="button" data-act="teste">Começar grátis</button>` : `<a class="btn btn-ouro ${cls}" href="#estudar">Começar grátis</a>`;
+    const nota = t7 ? "7 dias com tudo aberto, sem cartão. Depois ficas com a versão grátis." : "Sem cartão. Só precisas do teu email.";
+    const INC = [
+      ["Para os testes da escola", [["Resumos de todas as obras", `${TOPICS.length} tópicos, do 10.º ao 12.º ano`, "#estudar"], ["Exercícios com resolução", `${nExercicios} para treinar`, "#exercicios"], ["Plano para o teste", "Escolhes a matéria e a data", "#testes"]]],
+      ["Para o exame nacional", [["Exames resolvidos", `${REAL.length} provas, item a item`, "#exames"], ["Temas mais prováveis de 2027", `Análise de ${H.provas.length} provas`, "#provaveis"], ["Simulado com tempo", "Com nota estimada no fim", "#simulado"]]],
+      ["Quando tens uma dúvida", [["Lince, o explicador com IA", "Responde na hora", "#duvidas"], ["Correção de textos", "Nota e o que mudar para subir", "#foto"], ["Em que curso entravas", "Com a média que tens hoje", "#media"]]]
+    ];
+    app.innerHTML = `<div class="ld">
+    <section class="ld-top"><div class="wrap ld-g">
+        <div class="ld-t"><h1>Sobe a tua nota a Português.</h1>
+          <p>Estuda a matéria, treina com exames resolvidos e tira foto às tuas respostas para saberes que nota tinhas. Do 10.º ano ao exame nacional.</p>
+          <div class="ld-b">${cta("ld-big")}<a class="ld-how" href="#como-funciona">Ver como funciona</a></div>
+          <p class="ld-n">${nota}</p>
+          ${voltou ? `<a class="ld-volta" href="#estudar">Já andavas a estudar aqui? <b>Continua onde paraste</b></a>` : ""}</div>
+        <figure class="ld-img"><img src="assets/img/heroi.webp" width="831" height="934" alt="A Nota20 num portátil, com o resultado de um simulado, e o número 20 em dourado atrás" fetchpriority="high"><figcaption>Exemplo de um simulado corrigido pela IA</figcaption></figure>
+      </div>
+      <div class="wrap"><ul class="ld-f"><li><b>19,5</b><span>a nota no exame do aluno do Técnico que fez a app</span></li><li><b>${REAL.length}</b><span>exames nacionais resolvidos item a item</span></li><li><b>${nExercicios}</b><span>exercícios com resolução</span></li>${fd ? `<li><b>${fd}</b><span>dias até ao exame de Português</span></li>` : ""}</ul></div>
+    </section>
+
+    <section class="ld-s" id="como-funciona"><div class="wrap">
+        <h2>Três passos, sempre pela mesma ordem</h2>
+        <div class="ld-p2">
+          <article class="ld-p"><h3><i>1</i>Descobre o que te falta</h3><p>Um teste de 2 minutos mostra os temas em que perdes mais pontos.</p>
+            <div class="ld-m" aria-hidden="true">${[["Fernando Pessoa", 80], ["Funções sintáticas", 35], ["Texto de opinião", 60], ["Os Maias", 25]].map(([n, v]) => `<div class="ld-br ${v < 50 ? "f" : ""}"><span>${n}</span><i><u style="width:${v}%"></u></i></div>`).join("")}<small>Exemplo de resultado</small></div>
+            <a class="ld-lk" href="#diagnostico">Fazer o diagnóstico</a></article>
+          <article class="ld-p"><h3><i>2</i>Estuda só o que interessa</h3><p>A app faz-te um plano dia a dia, a começar pelo que te dá mais pontos.</p>
+            <div class="ld-m" aria-hidden="true">${[["Seg", "Resumo de Os Maias", "20 min", 1], ["Ter", "Exercícios de funções sintáticas", "15 min", 0], ["Qua", "Pergunta de exame resolvida", "25 min", 0]].map(([d, n, m, ok]) => `<div class="ld-dia ${ok ? "ok" : ""}"><b>${d}</b><span>${n}</span><small>${m}</small></div>`).join("")}<small>Exemplo de plano</small></div>
+            <a class="ld-lk" href="#plano">Criar o meu plano</a></article>
+        </div>
+        <article class="ld-p3"><div><h3><i>3</i>Confirma que subiste</h3><p>Responde no caderno, como no exame, e tira foto. O Lince dá-te uma nota estimada e as mudanças que valem mais pontos. Serve para literatura, gramática, leitura e escrita.</p>
+            <a class="btn btn-ouro" href="${FOTO_ON ? "#foto" : "#t-texto-opiniao/exercicios"}">${ic("camera")} Corrigir a minha folha</a><p class="ld-n">A primeira correção é grátis.</p></div>
+          ${folhaHTML()}</article>
+      </div></section>
+
+    <section class="ld-s ld-inc"><div class="wrap"><h2>O que tens na app</h2>
+        <div class="ld-ig">${INC.map(([t, l]) => `<div><h3>${t}</h3><ul>${l.map(([n, d, h]) => `<li><a href="${h}"><b>${n}</b><span>${d}</span></a></li>`).join("")}</ul></div>`).join("")}</div></div></section>
+
+    <section class="ld-s ld-q vsara-sec" id="video-aluna"><div class="wrap"><h2>Vê a app a ser usada</h2><p class="ld-sub">Vídeos de alunos parceiros da Nota20.</p>${videosHTML()}</div></section>
+    <section class="ld-s" id="avaliacoes" hidden><div class="wrap"><h2>O que dizem os alunos</h2><div id="reviews-slot">${reviewsHTML()}</div></div></section>
+
+    <section class="section ld-pr" id="precos" data-pl="${planoAtual()}">${precosHTML()}</section>
+
+    <section class="ld-s" id="faq"><div class="wrap ld-faq"><h2>Perguntas frequentes</h2>
+        <div>${FAQ.map(([q, a], i) => `<details${i >= 5 ? ' class="faq-x"' : ""}><summary>${q}</summary><p>${a}</p></details>`).join("")}
+        ${FAQ.length > 5 ? `<button class="btn btn-ghost btn-sm faq-mais" type="button" data-act="faq-mais">Ver mais ${FAQ.length - 5} perguntas</button>` : ""}
+        <p class="small muted" style="margin-top:18px">É pai ou mãe? <a href="#pais">Veja como a Nota20 ajuda o seu filho</a>.</p></div></div></section>
+
+    <section class="ld-fim"><div class="wrap">${lince()}<h2>Começa pelo que te falta.</h2>${cta("ld-big")}<p class="ld-n">${nota}</p></div></section>
+    <div class="ld-fixo">${cta()}</div></div>`;
+    vsaraLoop(); folhaLiga();
+    const fx = $(".ld-fixo", app), t0 = $(".ld-top .ld-b", app), pr = $("#precos", app), fm = $(".ld-fim", app);
+    if ("IntersectionObserver" in window) { const v = new Map(), o = new IntersectionObserver((es) => { es.forEach((e) => v.set(e.target, e.isIntersecting)); fx.classList.toggle("on", ![...v.values()].some(Boolean)); }); [t0, pr, fm].forEach((e) => o.observe(e)); }
+  }
   function renderHome() {
+    if (semConta()) return renderLanding();
     const ult = store.get("ultimo", null);
     const novo = !st.xp && !ult;
     const lv = level(), sk = streak(), prox = 100 - (st.xp % 100);
@@ -1937,7 +2005,7 @@
       </div>
       ${mesCard}
     </div>
-    ${modulosHTML()}
+    ${semConta() && modulosHTML() ? `<details class="ld-partes"><summary>Só precisas de uma parte da matéria? Vê os planos por parte</summary>${modulosHTML()}</details>` : modulosHTML()}
     <div class="plans-extra">
       ${!semPlanoPago() && C.PACK_LINK ? `<div class="teste-band rv"><div class="tb-txt"><b>Pack de IA · ${esc(C.PACK_PRECO || "4,99 €")}</b><span>+100 perguntas ao explicador e +20 correções ou fotos, quando precisares de mais.</span></div><a class="btn btn-yellow" href="${esc(packHref())}" rel="noopener" data-pack>${icFill("bolt")} Comprar pack</a></div>` : ""}
       ${testeDisp() ? `<div class="teste-band rv"><div class="tb-txt"><b>Ainda não sabes?</b><span>Experimenta o plano Completo 7 dias grátis. Sem cartão e sem compromisso.</span></div><button class="btn btn-yellow" type="button" data-act="teste">${icFill("bolt")} Experimentar 7 dias grátis</button></div>` : ""}
