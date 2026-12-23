@@ -38,6 +38,8 @@ window.N20_CONFIG = {
   PACK_LINK: "https://buy.stripe.com/bJecN41Bo7WcfTT8HO4c804",
   PACK_PRECO: "4,99 €",
   PAYMENT_LINK: "https://buy.stripe.com/dRmbJ06VIdgw2334ry4c800",
+  /* link a 24,99 €: entra sozinho quando acabar o PROMO_FIM (ver o fim deste ficheiro) */
+  PAYMENT_LINK_DEPOIS: "https://buy.stripe.com/dRmcN4fse0tK377e284c80b",
   /* plano mensal (subscrição na Stripe). Vazio = não aparece. */
   PAYMENT_LINK_MES: "https://buy.stripe.com/dRmeVca7U5O40YZ5vC4c80a",
   PRECO_MES: "6,99 €",
@@ -123,3 +125,10 @@ window.N20_CONFIG = {
   METODOS_PAGAMENTO: "MB WAY e cartão (Visa, Mastercard, Apple Pay, Google Pay)",
   TERMOS_DATA: "3 de novembro de 2026"
 };
+
+/* Fim do preço de lançamento: o preço e o link mudam juntos, sem ser preciso publicar nada. */
+(function (c) {
+  if (c.PROMO_FIM && c.PRECO_DEPOIS && c.PAYMENT_LINK_DEPOIS && Date.now() >= Date.parse(c.PROMO_FIM)) {
+    c.PRECO = c.PRECO_DEPOIS; c.PAYMENT_LINK = c.PAYMENT_LINK_DEPOIS; c.PRECO_DEPOIS = "";
+  }
+})(window.N20_CONFIG);

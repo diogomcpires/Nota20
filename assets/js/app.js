@@ -1759,7 +1759,7 @@
         <span class="flag">Melhor opção · preço de lançamento</span>
         <div class="plan-head"><h3>Completo</h3><p class="plan-sub">Tudo até ao exame, de uma vez</p></div>
         ${riscoHTML("plan-risco")}
-        <div class="price pr-hot">${esc(C.PRECO)}<small>pagamento único · depois ${esc(C.PRECO_DEPOIS)}</small></div>
+        <div class="price pr-hot">${esc(C.PRECO)}<small>pagamento único${promoOn() && C.PRECO_DEPOIS ? ` · depois ${esc(C.PRECO_DEPOIS)}` : ""}</small></div>
         <div class="plan-cta">${pay}</div>
         ${saidaHTML()}
         ${promoOn() ? `<div class="cd-box">${ic("timer")}<span>O preço de lançamento acaba em <b data-cd>${cdText()}</b></span></div>` : ""}
