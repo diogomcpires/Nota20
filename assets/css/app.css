@@ -4333,3 +4333,13 @@ body:has(.tc) #ia-fab { display: none; }
 :root:not([data-theme="dark"]) body.ld-on .ld-top .ld-b .btn-ouro:focus-visible { outline-color: #fff; }
 :root:not([data-theme="dark"]) .ld-top > .wrap:last-child { margin-top: 44px; background: #fff; box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax -3px); }
 :root:not([data-theme="dark"]) .ld-top .ld-f { margin-top: 0; border-top: 0; }
+
+/* ---------- foto rápida: tira a foto e sai a nota ---------- */
+.fc-t a { color: #ffd766; font-weight: 700; text-underline-offset: 4px; padding: 6px 0; justify-self: start; } .fc-b { display: flex; flex-wrap: wrap; gap: 10px; flex: none; }
+:is(.fc, .hv) .foto-g { background: none; border-color: rgba(255, 255, 255, .55); color: #fff; box-shadow: none; }
+.fl .fj { padding: 26px; } .fj-a { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; } .fj-a > p { margin: 0; flex: 1 1 240px; font-weight: 600; color: var(--muted); font-size: .96rem; } .btn.fj-b { font-size: 1.2rem; padding: 18px 30px; } .btn.fj-b svg { width: 26px; height: 26px; }
+.fj-txt { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); } .fj-txt .lbl { font-weight: 800; } .fj-txt > p { margin: 2px 0 8px; font-weight: 600; }
+.fj-tp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 16px 0 10px; } .fj-tp p { margin: 0; display: flex; gap: 8px; font-weight: 600; } .fj-tp p svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: #0f9d63; } .fj-tp .linklike { padding: 8px 0; }
+.fl-h2 { margin-top: 38px; } .fj-volta { margin-bottom: 20px; }
+.btn.ld-cam { background: rgba(255, 255, 255, .12); color: #fff; border: 2px solid rgba(255, 255, 255, .6); padding: 16px 28px; } .btn.ld-cam:hover { background: rgba(255, 255, 255, .22); color: #fff; } .btn.ld-cam:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 860px) { .fc-b { width: 100%; } .fl .fj { padding: 18px 16px; } .fj-a { flex-direction: column; align-items: stretch; text-align: center; } .fj-a > p { flex: none; } .fj-a .btn { justify-content: center; } .hv-b .foto-g { margin-top: -4px; } .ld-b .btn.ld-cam { margin-top: 6px; } }
