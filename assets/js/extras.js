@@ -156,7 +156,7 @@ window.N20_EXTRAS = function (A) {
     app.innerHTML = `<div class="aq"><div class="wrap">
         <div class="tc-h"><h1>Os exames todos, numa gaveta.</h1><p>De ${Math.min(...anos)} a ${Math.max(...anos)}, resolvidos pergunta a pergunta.</p></div>
         <div class="aq-p" id="aq" role="group" aria-roledescription="carrossel" aria-label="Exames resolvidos" tabindex="0"><div class="aq-g">
-          ${L.map((e, i) => `<button type="button" class="aq-f ${e.previsto ? "ouro" : ""}" data-act="aq-ver" data-i="${i}" tabindex="-1" style="--x:${[4, 35, 66][i % 3]}%" aria-label="${esc(e.titulo)}"><span class="aq-tr"><span class="aq-ab">${e.previsto ? "2027" : `${e.ano}${R.filter((y) => y.ano === e.ano).length > 1 ? `, ${esc(e.fase)}` : ""}`}</span></span>
+          ${L.map((e, i) => `<button type="button" class="aq-f ${e.previsto ? "ouro" : ""}" data-act="aq-ver" data-i="${i}" tabindex="-1" style="--x:${[4, 35, 66][i % 3]}%" aria-label="${esc(e.titulo)}"><span class="aq-tr"><span class="aq-ab">${e.previsto ? "2027" : `<span>${e.ano}${R.filter((y) => y.ano === e.ano).length > 1 ? `, ${esc(e.fase).replace(" fase", "<i> fase</i>")}` : ""}</span>`}</span></span>
             <span class="aq-pa"><b>${e.previsto ? "Exame Previsto" : "Exame Nacional"}</b><i></i><i></i><i></i><i></i><i></i></span>
             <span class="aq-fr"><em>${e.ano}</em><small>${e.previsto ? "Os temas mais prováveis" : esc(e.fase)}</small><u>${e.previsto ? "Previsão" : "Resolvido"}</u>${prAberta(e) ? "" : `<s>${ic("lock")}</s>`}</span></button>`).join("")}
           <div class="aq-d" aria-hidden="true"><span>Português, prova 639</span><i></i></div></div></div>
@@ -406,5 +406,5 @@ window.N20_EXTRAS = function (A) {
   return { acts, vistas: { explicacao, exames }, baseDe, histDe, testeDet, outroDaMateria, simuladoIntro, explicaCartao, contaHTML, contaLiga, perguntaHTML, paisLink, paisPedido, paisObrigado,
     menu: () => { const f = document.querySelector('[data-side="foto"]'); if (!f || document.querySelector('[data-side="explicacao"]')) return; const a = f.cloneNode(true); a.setAttribute("href", "#explicacao"); a.dataset.side = "explicacao"; a.removeAttribute("aria-current"); $("svg", a).outerHTML = ic("grad"); a.lastElementChild.textContent = "Explicação de hoje"; f.before(a); },
     menuMais: () => { const g = document.querySelector(".tbm-g"); if (g) g.insertAdjacentHTML("afterbegin", `<a href="#explicacao" data-act="modal-close"><i>${ic("grad")}</i>Explicação de hoje</a>`); },
-    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); semFab(/^#(exames|simulado|testes-prontos)/.test(location.hash)); } };
+    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); semFab(/^#(exames|simulado|testes-prontos|pais)/.test(location.hash)); } };
 };
