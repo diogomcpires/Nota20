@@ -528,6 +528,7 @@
     q.delete("pago");
     history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
     GC.event("pagamento-regresso");
+    if (ssGet("n20:pais") === "1") { ssSet("n20:pais", ""); EXT.paisObrigado(); return; } /* pagou a mãe ou o pai: o plano abre na conta do filho */
     if (pagoTudo() && ssGet("n20:quer-plus") !== "1") { desbloqueio(); return; }
     if (unlocked() && !CONTA.user) { sucesso("Plano Completo ativo"); return; }
     if (!CONTA.on || !CONTA.user) { openLogin("comprei"); return; }
@@ -1626,7 +1627,7 @@
     if (/^[tme]-/.test(view)) { const h1 = app.querySelector("h1"); store.set("ultimo", { h: "#" + view, tit: h1 ? h1.textContent.trim().slice(0, 80) : "" }); }
     else ({ inicio: renderHome, foto: renderFoto, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, "testes-prontos": renderSim, explicacao: EXT.vistas.explicacao, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
     {
-      const UP = { plano: "plano", provaveis: "provaveis", exames: "exames", media: "media", conta: "conta" }[view];
+      const UP = { plano: "plano", provaveis: "provaveis", media: "media", conta: "conta" }[view];
       const w = UP && !unlocked() ? app.querySelector(".wrap") : null;
       if (w && !w.querySelector(".upsell")) w.insertAdjacentHTML("beforeend", upsellHTML(UP).replace("upsell up2 rv", "upsell up2"));
     }
@@ -2571,49 +2572,8 @@
   }
 
   /* ---------- Exames ---------- */
-  function examCard(e) {
-    const lockd = !canOpen(e) && !e.free;
-    return `<a class="card exam-card rv" href="#e-${e.id}">
-      <span class="year">${e.ano}</span>
-      ${lockd ? `<span class="lock">${ic("lock", 'width="18" height="18"')}</span>` : ""}
-      <span class="eyebrow">${esc(e.fase)} · ${esc(e.versao)}</span>
-      <h3 style="font-size:1.5rem">${esc(e.titulo)}</h3>
-      <div class="temas">${e.temas.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>
-      <span class="row" style="justify-content:space-between">${e.free ? `<span class="chip free">${unlocked() ? "Grátis" : "Grupo I grátis"}</span>` : '<span class="chip pro">Completo</span>'}<span class="btn btn-primary btn-sm">Ver resolução ${ic("arrow")}</span></span>
-    </a>`;
-  }
-  function renderExams() {
-    const nIt = (e) => e.grupos.reduce((b, g) => b + g.partes.reduce((c, p) => c + p.itens.length, 0), 0);
-    app.innerHTML = `<div class="wrap" style="padding-bottom:60px">
-      <div class="page-head"><span class="eyebrow">${ic("file", 'width="18" height="18"')} Exames</span><h1>Exames resolvidos</h1>
-      <p>${REAL.length} exames nacionais (${anosTxt}) resolvidos item a item, cada item ligado à matéria que tens de rever, e um Exame Previsto para 2027.</p></div>
-      ${PREV ? `<a class="prev-card rv" href="#e-${PREV.id}">
-        <span class="flag">${icFill("flame")} Novo</span>
-        ${temMod("exames") ? "" : `<span class="lock">${ic("lock", 'width="20" height="20"')}</span>`}
-        <div class="pc-main">
-          <span class="eyebrow" style="color:#fff;opacity:.92">Previsão Nota20 · formato oficial</span>
-          <h2>${esc(PREV.titulo)}</h2>
-          <p>Um exame original com os temas que as últimas ${H.provas.length} provas apontam como mais prováveis. ${nIt(PREV)} itens resolvidos e ligados à matéria.</p>
-          <div class="temas">${PREV.temas.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>
-          <span class="row"><span class="btn btn-yellow btn-sm">Fazer o Exame Previsto ${ic("arrow")}</span><span class="pc-why">Porque estes temas? Vê em Prováveis</span></span>
-        </div>
-        <div class="pc-art" aria-hidden="true"><b>2027</b>${lince()}</div>
-      </a>` : ""}
-      <div class="section-head" style="margin:34px 0 16px"><h2 style="font-size:1.7rem">Exames nacionais oficiais</h2></div>
-      <div class="grid grid-2">
-        ${REAL.map(examCard).join("")}
-        <a class="card exam-card exam-sim rv" href="#simulado">
-          <span class="year" style="color:#ffe9a6">200</span>
-          ${temMod("exames") ? "" : `<span class="lock">${ic("lock", 'width="18" height="18"')}</span>`}
-          <span class="eyebrow">Simulados · formato oficial</span>
-          <h3 style="font-size:1.5rem">${SIMS.length} simulados Nota20</h3>
-          <div class="temas"><span class="chip">Camões</span><span class="chip">Pessoa e heterónimos</span><span class="chip">Antero</span><span class="chip">Texto de opinião</span></div>
-          <span class="row" style="justify-content:space-between"><span class="chip pro">${ic("timer")} Cronometrados</span><span class="btn btn-yellow btn-sm">Ver simulados ${ic("arrow")}</span></span>
-        </a>
-      </div>
-      <a class="map-link rv" href="#provaveis"><span class="tile bg-pink">${icFill("flame")}</span><span><b>O que saiu em cada ano?</b><span>Vê o mapa das ${H.provas.length} provas de ${anosProvasTxt} e os tópicos mais prováveis de 2027.</span></span>${ic("arrow")}</a>
-    </div>`;
-  }
+  /* a página dos exames é a gaveta de arquivo (extras.js) */
+  const renderExams = () => EXT.vistas.exames();
   function renderExam(id) {
     const e = EXAMS.find((x) => x.id === id);
     if (!e) return renderExams();

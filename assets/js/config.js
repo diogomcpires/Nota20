@@ -23,7 +23,7 @@ window.N20_CONFIG = {
 
   /* Dia do exame (1.ª fase). Enquanto o calendário de 2027 não sair,
      é uma estimativa e aparece como "data estimada". */
-  EXAME_DATA: "2027-06-15T09:30:00",
+  EXAME_DATA: "2027-06-16T09:30:00",
   EXAME_DATA_OFICIAL: false,
 
   /* Quem fez a app. Aparece na página inicial, para pais, preços e perguntas.

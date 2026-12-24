@@ -131,6 +131,56 @@ window.N20_EXTRAS = function (A) {
   function treme(el) { A.haptic("erro"); return anima(el, [0, -9, 8, -6, 4, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 380, easing: "ease-in-out", fill: "none" }); }
 
   /* ============================================================
+     GAVETA DOS EXAMES: as provas numa gaveta de arquivo, da mais recente à mais antiga
+     ============================================================ */
+  const provas = () => D.exames.slice().sort((a, b) => (b.previsto ? 1 : 0) - (a.previsto ? 1 : 0) || b.ano - a.ano || String(a.fase).localeCompare(String(b.fase)));
+  const prAberta = (e) => e.free || A.temMod("exames");
+  let gav = 0;
+  function gavPinta(pos, solto) {
+    const p = document.getElementById("aq"); if (!p) return; const w = innerWidth < 760; p.classList.toggle("arrasta", !!solto);
+    $$(".aq-f", p).forEach((el, i) => {
+      const d = i - pos, b = Math.max(0, d), f = Math.min(1, Math.max(0, -d)), sobe = Math.max(0, 1 - Math.abs(d)) * (w ? 20 : 30);
+      el.style.transform = `translate3d(0, ${(f * (w ? 90 : 130) - sobe - b * (w ? 16 : 19)).toFixed(1)}px, ${(f * 40 - b * (w ? 34 : 46)).toFixed(1)}px) rotateX(${(-46 * f).toFixed(1)}deg)`;
+      el.style.opacity = f ? String(Math.max(0, 1 - f * 1.15)) : b > 6.6 ? "0" : "1"; el.style.pointerEvents = f > .6 ? "none" : ""; el.style.filter = b ? `brightness(${Math.max(.62, 1 - b * .07).toFixed(2)})` : "";
+      el.classList.toggle("on", Math.round(pos) === i); el.classList.toggle("fora", f > .5);
+    });
+  }
+  function gavVai(i) {
+    const L = provas(); st.aqI = Math.max(0, Math.min(L.length - 1, i)); gav = st.aqI; gavPinta(gav);
+    const e = L[gav], x = document.getElementById("aq-t"), livre = prAberta(e), parte = !livre || (e.free && !A.temMod("exames"));
+    if (x) x.innerHTML = `<b>${e.previsto ? "Exame Previsto 2027" : `Exame Nacional ${e.ano}`}</b><span>${e.previsto ? "" : `${esc(e.fase)}: `}${esc(e.temas.slice(0, 2).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${!livre ? "Abrir com o Completo" : parte ? "Abrir grátis o Grupo I" : "Abrir a prova"}</button>`;
+    $$(".aq .tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? gav === 0 : gav === L.length - 1; });
+  }
+  function exames() {
+    const L = provas(), R = L.filter((e) => !e.previsto), anos = R.map((e) => e.ano); if (st.aqI == null) st.aqI = Math.max(0, L.findIndex((e) => !e.previsto));
+    app.innerHTML = `<div class="aq"><div class="wrap">
+        <div class="tc-h"><h1>Os exames todos, numa gaveta.</h1><p>De ${Math.min(...anos)} a ${Math.max(...anos)}, resolvidos pergunta a pergunta.</p></div>
+        <div class="aq-p" id="aq" role="group" aria-roledescription="carrossel" aria-label="Exames resolvidos" tabindex="0"><div class="aq-g">
+          ${L.map((e, i) => `<button type="button" class="aq-f ${e.previsto ? "ouro" : ""}" data-act="aq-ver" data-i="${i}" tabindex="-1" style="--x:${[4, 35, 66][i % 3]}%" aria-label="${esc(e.titulo)}"><span class="aq-tr"><span class="aq-ab">${e.previsto ? "2027" : `${e.ano}${R.filter((y) => y.ano === e.ano).length > 1 ? `, ${esc(e.fase)}` : ""}`}</span></span>
+            <span class="aq-pa"><b>${e.previsto ? "Exame Previsto" : "Exame Nacional"}</b><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="aq-fr"><em>${e.ano}</em><small>${e.previsto ? "Os temas mais prováveis" : esc(e.fase)}</small><u>${e.previsto ? "Previsão" : "Resolvido"}</u>${prAberta(e) ? "" : `<s>${ic("lock")}</s>`}</span></button>`).join("")}
+          <div class="aq-d" aria-hidden="true"><span>Português, prova 639</span><i></i></div></div></div>
+        <div class="tc-b"><button type="button" class="tc-s" data-act="aq-mais" data-v="-1" aria-label="Exame anterior">${ic("arrow")}</button><div class="tc-t" id="aq-t" aria-live="polite"></div><button type="button" class="tc-s" data-act="aq-mais" data-v="1" aria-label="Exame seguinte">${ic("arrow")}</button></div>
+      </div></div>
+      <div class="wrap aq-x"><details><summary>Ver em lista</summary><ul>${L.map((e) => `<li><a href="#e-${e.id}"><b>${e.previsto ? "Exame Previsto 2027" : `${e.ano}, ${esc(e.fase)}`}</b><span>${esc(e.temas.join(", "))}</span>${prAberta(e) ? "" : ic("lock")}</a></li>`).join("")}</ul></details>
+        <div class="aq-lk"><a href="#simulado"><b>Fazer um simulado</b><span>${A.SIMS.length} provas originais, com 120 minutos e nota no fim.</span></a><a href="#provaveis"><b>O que saiu em cada ano</b><span>O mapa das ${A.nProvas} provas e os temas mais prováveis de 2027.</span></a></div>
+        <p class="small muted">Os enunciados e os critérios oficiais são do EduQA e abrem por ligação. As resoluções são da Nota20.</p></div>`;
+    gavVai(st.aqI); const p = document.getElementById("aq"); let x0 = null, i0 = 0, mexeu = false;
+    p.addEventListener("pointerdown", (e) => { if (e.button) return; x0 = e.clientX; i0 = gav; mexeu = false; });
+    p.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; if (!mexeu && Math.abs(dx) > 7) { mexeu = true; try { p.setPointerCapture(e.pointerId); } catch (er) { /* segue */ } } if (mexeu) { gav = Math.max(-.3, Math.min(L.length - .7, i0 - dx / (innerWidth < 760 ? 95 : 130))); gavPinta(gav, true); } });
+    const larga = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (mexeu) { const n = Math.round(gav); gavVai(n === i0 && Math.abs(dx) > 40 ? i0 - Math.sign(dx) : n); A.haptic("leve"); } };
+    p.addEventListener("pointerup", larga); p.addEventListener("pointercancel", larga);
+    p.addEventListener("click", (e) => { if (mexeu) { e.stopPropagation(); e.preventDefault(); mexeu = false; } }, true);
+    p.addEventListener("keydown", (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); gavVai(st.aqI + k); } else if (e.key === "Enter" && e.target === p) { e.preventDefault(); gavAbre(); } });
+  }
+  function gavAbre() {
+    const e = provas()[st.aqI], el = $(".aq-f.on"), ir = () => { location.hash = "#e-" + e.id; };
+    if (!prAberta(e)) { GC.event("exame-bloqueado"); if (el && !REDUCED) treme(el).then(() => A.openPaywall(e.previsto ? "previsto" : "exame")); else A.openPaywall(e.previsto ? "previsto" : "exame"); return; }
+    GC.event("exame-abrir", { exame: e.id }); if (REDUCED || !el) { ir(); return; } if (el.classList.contains("abre")) return;
+    A.haptic("leve"); el.classList.add("abre"); $(".aq").classList.add("abrindo"); setTimeout(ir, 1080);
+  }
+
+  /* ============================================================
      EXPLICAÇÃO DE HOJE: 15 minutos, uma coisa de cada vez
      ============================================================ */
   const GRATIS = "funcoes-sintaticas";
@@ -167,6 +217,7 @@ window.N20_EXTRAS = function (A) {
     EX = { t, pq, ks, P, pts, i: g ? Math.min(g.i, P.length - 1) : 0, res: g ? g.res : [], t0: g ? g.t0 : Date.now(), esc: g ? g.esc : false };
   }
   const FASES = ["", "Aquecer", "Perceber", "Treinar", "Escrever"];
+  const semFab = (on) => document.body.classList.toggle("sem-fab", on);
   const foco = (on, tudo) => { document.body.classList.toggle("ex-on", on); document.body.classList.toggle("ex-foco", on && !!tudo); };
   function explicacao() {
     foco(true);
@@ -292,6 +343,12 @@ window.N20_EXTRAS = function (A) {
         <ul><li>Uma explicação guiada de 15 minutos por dia</li><li>Exames nacionais de 2020 a 2026 resolvidos</li><li>Correção das respostas dele por fotografia</li></ul></div>
       <div class="ppg-p"><b>${esc(C.PRECO)}</b><span>${cod ? `O código ${esc(cod.toUpperCase())} já vai aplicado e desconta no pagamento.` : "Pagamento único, sem mensalidades."}</span><a class="btn btn-ouro ld-big" href="${esc(u.toString())}" rel="noopener" data-act="pais-pagar">Pagar com MB WAY ou cartão</a><small>${A.G ? `Tem ${A.G} dias para pedir o dinheiro de volta. ` : ""}O acesso abre na conta do seu filho assim que o pagamento é confirmado.</small></div></section>`;
   }
+  /* a mãe ou o pai volta do pagamento */
+  function paisObrigado() {
+    const m = "Já está pago. Abre a Nota20 e entra na tua conta: o plano Completo já está aberto. nota20app.pt";
+    A.openModal(`<div class="pp"><h3>Obrigado. Está pago.</h3><p class="muted">O plano Completo abre na conta do seu filho dentro de instantes. Não precisa de criar conta nem de instalar nada. O recibo vai para o seu email.</p>
+      <div class="row"><a class="btn btn-ouro" href="https://wa.me/?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">${ic("chat")} Avisar por WhatsApp</a><button class="btn btn-soft" type="button" data-act="modal-close">Fechar</button></div></div>`);
+  }
   /* quanto custavam explicações até ao exame: contas feitas com os valores de quem está a ver */
   const semanas = () => Math.max(1, Math.round((A.exameDate - Date.now()) / 6048e5));
   function contaHTML() {
@@ -324,6 +381,9 @@ window.N20_EXTRAS = function (A) {
     "ev-abrir": (a) => { const id = a.dataset.id; if (id) envAbre(id); },
     "ev-bloq": (a) => { treme($(".ev-c", a) || a).then(() => A.openPaywall("simulado")); },
     "ev-n": (a) => envEscolhe(+a.dataset.i),
+    "aq-ver": (a) => { const i = +a.dataset.i; if (i === st.aqI) gavAbre(); else { gavVai(i); A.haptic("leve"); } },
+    "aq-mais": (a) => { gavVai(st.aqI + +a.dataset.v); A.haptic("leve"); },
+    "aq-abrir": gavAbre,
     "ex-comeca": () => { if (!EX) return; EX.t0 = Date.now(); EX.i = 1; EX.res = []; exGuarda(); GC.event("explicacao-comecar"); exPinta(1); },
     "ex-seg": () => { if (!EX) return; EX.i += 1; exGuarda(); exPinta(1); },
     "ex-escrito": () => { if (!EX) return; EX.esc = true; EX.i += 1; exPinta(1); },
@@ -338,13 +398,13 @@ window.N20_EXTRAS = function (A) {
     "pedir-pais": pedirPais,
     "pais-wa": () => GC.event("pais-whatsapp"),
     "pais-copiar": (a) => { (navigator.clipboard ? navigator.clipboard.writeText(paisTxt()) : Promise.reject()).then(() => { a.textContent = "Copiado"; GC.event("pais-copiar"); setTimeout(() => { a.textContent = "Copiar"; }, 1800); }).catch(() => { a.textContent = "Seleciona e copia"; }); },
-    "pais-pagar": () => { GC.event("pais-pagar"); A.AOVIVO.checkout(""); },
+    "pais-pagar": () => { GC.event("pais-pagar"); try { sessionStorage.setItem("n20:pais", "1"); } catch (e) { /* segue */ } A.AOVIVO.checkout(""); },
     pq: perguntaResponde
   };
   document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "ev") { e.preventDefault(); e.target.click(); } if (e.key === "Enter" && EX && !e.target.closest("button, a, textarea, input")) { const b = $(".exn [data-act='ex-seg'], .exc-b [data-act='ex-percebi']", app); if (b) b.click(); } });
 
-  return { acts, vistas: { explicacao }, baseDe, histDe, testeDet, outroDaMateria, simuladoIntro, explicaCartao, contaHTML, contaLiga, perguntaHTML, paisLink, paisPedido,
+  return { acts, vistas: { explicacao, exames }, baseDe, histDe, testeDet, outroDaMateria, simuladoIntro, explicaCartao, contaHTML, contaLiga, perguntaHTML, paisLink, paisPedido, paisObrigado,
     menu: () => { const f = document.querySelector('[data-side="foto"]'); if (!f || document.querySelector('[data-side="explicacao"]')) return; const a = f.cloneNode(true); a.setAttribute("href", "#explicacao"); a.dataset.side = "explicacao"; a.removeAttribute("aria-current"); $("svg", a).outerHTML = ic("grad"); a.lastElementChild.textContent = "Explicação de hoje"; f.before(a); },
     menuMais: () => { const g = document.querySelector(".tbm-g"); if (g) g.insertAdjacentHTML("afterbegin", `<a href="#explicacao" data-act="modal-close"><i>${ic("grad")}</i>Explicação de hoje</a>`); },
-    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); } };
+    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); semFab(/^#(exames|simulado|testes-prontos)/.test(location.hash)); } };
 };
