@@ -339,10 +339,10 @@ p { margin: 0 0 0.85em; }
 .topic-card .tick svg { width: 16px; height: 16px; }
 
 /* ---------- página de tópico ---------- */
-.banner { position: relative; overflow: hidden; border-radius: 28px; padding: 28px; color: #fff; background: linear-gradient(120deg, var(--g) 0%, var(--g-d) 100%); box-shadow: var(--shadow-lg); margin-top: 22px; display: grid; gap: 12px; }
+.banner { position: relative; overflow: hidden; border-radius: 28px; padding: 28px; color: #fff; background: linear-gradient(120deg, var(--g) 0%, var(--g-d) 100%); box-shadow: var(--shadow-lg); margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .banner::after { content: ""; position: absolute; right: -40px; bottom: -80px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
 .banner .crumbs, .banner .crumbs a { color: rgba(255, 255, 255, 0.86); }
-.banner h1 { font-size: clamp(2rem, 4.8vw, 3.1rem); }
+.banner h1 { font-size: clamp(2rem, 4.8vw, 3.1rem); } .banner :is(h1, .crumbs) { padding-right: 104px; }
 .banner p { margin: 0; font-size: 1.1rem; opacity: 0.92; font-weight: 700; }
 .banner .big-ico { position: absolute; right: 28px; top: 22px; width: 84px; height: 84px; border-radius: 26px; background: rgba(255, 255, 255, 0.18); display: grid; place-items: center; transform: rotate(8deg); animation: floaty2 5s ease-in-out infinite; }
 .banner .big-ico svg { width: 46px; height: 46px; }
@@ -503,6 +503,8 @@ textarea:focus, input:focus { outline: none; border-color: var(--blue); backgrou
 .review .who { font-weight: 800; }
 .empty { display: flex; gap: 16px; align-items: center; background: var(--surface); border: 2px dashed #c9d8ff; border-radius: var(--r); padding: 20px 22px; color: var(--muted); font-weight: 700; }
 .empty .lince { width: 64px; height: 64px; flex: none; }
+.empty > .btn { flex: none; }
+@media (max-width: 600px) { .empty:has(> .btn) { display: grid; grid-template-columns: auto minmax(0, 1fr); } .empty > .btn { grid-column: 1 / -1; justify-content: center; } }
 .star-input { display: flex; gap: 6px; flex-direction: row-reverse; justify-content: flex-end; }
 .star-input input { position: absolute; opacity: 0; }
 .star-input label { font-size: 2rem; cursor: pointer; color: var(--line); line-height: 1; transition: transform .15s, color .15s; }
@@ -1427,6 +1429,7 @@ h2 { font-weight: 700; }
 .cupao-cod { padding: 7px 7px 7px 12px; gap: 8px; }
 .cupao-cod b { font-size: 1.12rem; letter-spacing: .04em; white-space: nowrap; overflow-wrap: normal; }
 .cupao-cp { padding: 7px 9px; font-size: 0.8rem; gap: 5px; }
+@media (max-width: 372px) { .cupao-cp svg { display: none; } }
 
 /* ============================================================
    Estudar reorganizado, convites à compra, página inicial curta
@@ -4140,6 +4143,7 @@ body:has(.lead-pop) .promo-bar, body:has(.lead-pop) #ia-fab { visibility: hidden
 @media (max-width: 860px) { .hv { padding: 26px 0 40px; } .hv-g, .fl-dem { grid-template-columns: 1fr; gap: 30px; } .hv h1 { margin: 12px 0; } .hv-t > p { font-size: 1.04rem; } .hv-b { margin: 18px 0 10px; } .hv-b .btn { width: 100%; justify-content: center; } .hv-p, .fl-ex { grid-template-columns: 1fr 1fr; gap: 18px 14px; } .fl-ex { gap: 10px; } .fl-ex a { padding: 14px; }
   .fh-p { padding: 14px 18px 20px 46px; min-height: 356px; background: repeating-linear-gradient(transparent 0 35px, #c9d8f7 35px 36px) 0 14px, linear-gradient(90deg, transparent 32px, #ffb3aa 32px 34px, transparent 34px), #fffefb; transform: rotate(1deg); } .fh-ex { line-height: 36px; height: 36px; } .fh-t { font-size: 1.56rem; line-height: 36px; } .fh-n { margin-right: 104px; } .fh-n li { font-size: .88rem; } .fh-s { width: 108px; height: 108px; right: -4px; } .fh-s b { font-size: 3.1rem; }
   .fc { flex-wrap: wrap; gap: 12px 16px; padding: 16px 18px; } .fc-t { flex-basis: 55%; } .fc .btn { width: 100%; justify-content: center; } .fl-foto { flex-direction: column; align-items: stretch; text-align: center; } .fl-foto .btn { justify-content: center; } .nt-v b { font-size: 3.4rem; } .nt-top { gap: 14px; } }
+@media (max-width: 372px) { .fh-n { margin-right: 94px; } }
 @media (prefers-reduced-motion: reduce) { .fh .fh-t mark, .fh .fh-n li, .fh-s { transition: none !important; } }
 .nt { scroll-margin-top: 176px; } .fl .q-num { display: none; } .fl .q-head { display: block; }
 .hv + .hm-sec { padding: 38px 0 30px; } .hv-t { min-width: 0; }
