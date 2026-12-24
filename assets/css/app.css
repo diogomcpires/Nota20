@@ -4343,3 +4343,9 @@ body:has(.tc) #ia-fab { display: none; }
 .fl-h2 { margin-top: 38px; } .fj-volta { margin-bottom: 20px; }
 .btn.ld-cam { background: rgba(255, 255, 255, .12); color: #fff; border: 2px solid rgba(255, 255, 255, .6); padding: 16px 28px; } .btn.ld-cam:hover { background: rgba(255, 255, 255, .22); color: #fff; } .btn.ld-cam:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @media (max-width: 860px) { .fc-b { width: 100%; } .fl .fj { padding: 18px 16px; } .fj-a { flex-direction: column; align-items: stretch; text-align: center; } .fj-a > p { flex: none; } .fj-a .btn { justify-content: center; } .hv-b .foto-g { margin-top: -4px; } .ld-b .btn.ld-cam { margin-top: 6px; } }
+
+/* ---------- sair do teste e continuar mais tarde ---------- */
+.timer-x { font: 800 1rem var(--f-body); color: #fff; background: rgba(255, 255, 255, .16); border: 2px solid rgba(255, 255, 255, .55); border-radius: 12px; padding: 9px 16px; cursor: pointer; } .timer-x:hover { background: rgba(255, 255, 255, .28); } .timer-x:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } .timer-l { margin-right: auto; }
+.sim-fim { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; } .score-n { margin: 8px 0 0; font-weight: 600; font-size: .95rem; color: var(--muted); }
+@media (max-width: 860px) { .timer { padding: 10px 12px; } .timer-l { font-size: .92rem; line-height: 1.15; } .timer .t { font-size: 1.32rem; } .sim-fim .btn { width: 100%; justify-content: center; } }
+@media (max-width: 360px) { .timer-l { display: none; } .timer .t { margin-left: auto; } }

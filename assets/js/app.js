@@ -3970,7 +3970,7 @@
   function estanteVai(i) {
     st.prontoI = Math.max(0, Math.min(PRONTOS.length - 1, i)); estante = st.prontoI; estantePinta(estante);
     const t = PRONTOS[st.prontoI], tx = document.getElementById("tc-t"), h = st.simHist[t.id];
-    if (tx) tx.innerHTML = `<b>${esc(t.titulo)}</b><span>${esc(t.temas.slice(1).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="pronto-abrir">${h ? "Abrir outra vez" : "Abrir o teste"}</button>`;
+    if (tx) tx.innerHTML = `<b>${esc(t.titulo)}</b><span>${esc(t.temas.slice(1).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="pronto-abrir">${temPlus() && simMeio(t.id) ? "Continuar o teste" : h ? "Abrir outra vez" : "Abrir o teste"}</button>`;
     $$('.tc-h [data-act="pronto-ano"]').forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === t.ano));
     $$(".tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? st.prontoI === 0 : st.prontoI === PRONTOS.length - 1; });
   }
@@ -4003,14 +4003,16 @@
     return `<section class="tu" id="tu"><h2>Experimenta uma pergunta deste teste</h2><p>${it.enunciado}</p><div class="tu-o">${it.opcoes.map((o, i) => `<button type="button" data-act="pronto-prova" data-i="${i}">${o}</button>`).join("")}</div><div class="tu-r" aria-live="polite" data-n="${n}"></div></section>`;
   }
   function renderProntos() {
-    if (st.sim && SIM.pronto && temPlus()) return st.sim.submitted ? renderSimResults() : renderSimRunning();
     const id = (/^#testes-prontos\/([\w-]+)$/.exec(location.hash) || [])[1], t = id && PRONTOS.find((x) => x.id === id);
+    /* o teste a decorrer ou acabado só aparece na página dele; as outras ficam livres para escolher */
+    if (st.sim && SIM.pronto && temPlus() && (st.sim.submitted ? id === SIM.id : !t || id === SIM.id)) return st.sim.submitted ? renderSimResults() : renderSimRunning();
     if (t) {
       const A = t.grupos[0].partes[0], n = t.grupos.reduce((s, g) => s + g.partes.reduce((a, p) => a + p.itens.length, 0), 0), plus = temPlus(), h = st.simHist[t.id];
       app.innerHTML = `<div class="wrap tp" style="padding-bottom:60px"><a class="tp-volta" href="#testes-prontos">Todos os testes</a>
         <div class="tp-det"><div class="tp-info"><h1>${esc(t.titulo)}</h1><p>${esc(t.descricao)}</p>
           <dl><div><dt>Tempo</dt><dd>${t.duracao} min</dd></div><div><dt>Perguntas</dt><dd>${n}</dd></div><div><dt>Total</dt><dd>200 pontos</dd></div></dl>
-          ${plus ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-start" data-id="${t.id}">${h ? "Fazer outra vez" : "Começar o teste"}</button>${h ? `<p class="small muted">Última nota: ${v1(h.total / 10)} valores</p>` : ""}` : plusCaixa(true)}</div>
+          ${plus && simMeio(t.id) ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-voltar" data-id="${t.id}">Continuar o teste</button><p class="small muted">Ficou a meio, com ${simTempoMeio(t.id)} minutos por usar. <button type="button" class="linklike" data-act="sim-start" data-id="${t.id}">Começar do zero</button></p>`
+          : plus ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-start" data-id="${t.id}">${h ? "Fazer outra vez" : "Começar o teste"}</button>${h ? `<p class="small muted">Última nota: ${v1(h.total / 10)} valores</p>` : ""}` : plusCaixa(true)}</div>
         <article class="tp-folha">${folhaCab(t)}<h2>${esc(t.grupos[0].nome)}</h2><div class="tp-txt">${A.texto}</div>
           <div class="tp-q"><b>1.</b><p>${A.itens[0].enunciado}</p><span>${A.itens[0].cotacao}</span></div>
           <div class="tp-resto" aria-hidden="true">${[2, 3, 4, 5].map((k) => `<div class="tp-q"><b>${k}.</b><p><i style="width:${96 - k * 3}%"></i><i style="width:${48 + k * 6}%"></i></p><span>20</span></div>`).join("")}</div>
@@ -4040,6 +4042,31 @@
   function simAns(key) { return (st.sim && st.sim.answers && st.sim.answers[key]) || {}; }
   function setSimAns(key, patch) { st.sim.answers[key] = Object.assign({}, st.sim.answers[key], patch); saveSim(); }
 
+  /* sair a meio: a prova fica guardada com o relógio parado e continua mais tarde; dá para ter várias a meio */
+  const simGuardadas = () => store.get("simPausa", {});
+  const simMeio = (id) => !!simGuardadas()[id];
+  function simPausar() {
+    clearInterval(timerInt); if (!st.sim || st.sim.submitted) return false;
+    const P = simGuardadas(), tem = Object.keys(st.sim.answers || {}).length > 0;
+    if (tem) { P[st.sim.id] = Object.assign({}, st.sim, { pausa: Date.now() }); store.set("simPausa", P); }
+    st.sim = null; saveSim(); return tem;
+  }
+  function simRetomar(id) {
+    const P = simGuardadas(), p = P[id]; if (!p) return false;
+    const prova = provaDe(id); if (!prova || (prova.pronto && !temPlus())) return false;
+    if (st.sim) simPausar();
+    delete P[id]; const Q = simGuardadas(); delete Q[id]; store.set("simPausa", Q);
+    SIM = prova; st.sim = Object.assign({}, p, { startedAt: p.startedAt + (Date.now() - p.pausa) }); delete st.sim.pausa; saveSim(); return true;
+  }
+  /* volta à lista: guarda a prova a meio, ou fecha a que já foi entregue */
+  function simSair() {
+    const h = SIM.pronto ? "#testes-prontos" : "#simulado";
+    if (st.sim && st.sim.submitted) { st.sim = null; saveSim(); } else simPausar();
+    GC.event("prova-sair");
+    if (location.hash !== h) location.hash = h; else { renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); }
+  }
+  const simTempoMeio = (id) => { const p = simGuardadas()[id], prova = p && provaDe(id); return prova ? Math.max(0, Math.round((prova.duracao * 60000 - (p.pausa - p.startedAt)) / 60000)) : 0; };
+
   const pronto = () => !!(st.sim && SIM.pronto);
   function renderSim() {
     if (currentView === "testes-prontos") return renderProntos();
@@ -4057,7 +4084,7 @@
   function renderSimIntro() {
     app.innerHTML = `<div class="wrap" style="padding-bottom:60px">
       <div class="page-head"><span class="eyebrow">${ic("timer", 'width="18" height="18"')} Simulados</span><h1>Escolhe um simulado</h1><p>Provas originais no formato oficial, com tempo, nota final e correção. Faz um por semana nas últimas semanas.</p></div>
-      <div class="grid grid-3">${SIMS.map((sm) => { const h = st.simHist[sm.id]; return `<div class="card sim-card rv"><span class="eyebrow">${h ? `Feito · ${v1(h.total / 10)} valores` : "Por fazer"}</span><h3>${esc(sm.titulo)}</h3><p class="small muted" style="font-weight:600;margin:0">${esc(sm.descricao)}</p><button class="btn ${h ? "btn-ghost" : "btn-primary"} btn-sm" type="button" data-act="sim-start" data-id="${sm.id}">${ic("timer")} ${h ? "Repetir" : "Começar"}</button></div>`; }).join("")}</div>
+      <div class="grid grid-3">${SIMS.map((sm) => { const h = st.simHist[sm.id]; return `<div class="card sim-card rv"><span class="eyebrow">${h ? `Feito · ${v1(h.total / 10)} valores` : "Por fazer"}</span><h3>${esc(sm.titulo)}</h3><p class="small muted" style="font-weight:600;margin:0">${esc(sm.descricao)}</p>${simMeio(sm.id) ? `<button class="btn btn-primary btn-sm" type="button" data-act="sim-voltar" data-id="${sm.id}">${ic("timer")} Continuar</button><p class="small muted" style="margin:0">Ficou a meio, com ${simTempoMeio(sm.id)} minutos por usar. <button type="button" class="linklike" data-act="sim-start" data-id="${sm.id}">Começar do zero</button></p>` : `<button class="btn ${h ? "btn-ghost" : "btn-primary"} btn-sm" type="button" data-act="sim-start" data-id="${sm.id}">${ic("timer")} ${h ? "Repetir" : "Começar"}</button>`}</div>`; }).join("")}</div>
       <div class="card rv mt">
         <h3 style="margin-bottom:14px">Como funciona</h3>
         <ul class="rules">
@@ -4080,7 +4107,7 @@
     const items = simItems();
     let lastG = null, lastP = null;
     app.innerHTML = `<div class="wrap" style="max-width:880px;padding-bottom:60px">
-      <div class="timer" id="timer"><span>Tempo restante</span><span class="t">${ic("timer")}<span id="timer-t">--:--</span></span></div>
+      <div class="timer" id="timer"><button type="button" class="timer-x" data-act="sim-sair">Sair</button><span class="timer-l">Tempo restante</span><span class="t">${ic("timer")}<span id="timer-t">--:--</span></span></div>
       <div class="page-head" style="padding-top:6px"><h1 style="font-size:clamp(1.7rem,3.6vw,2.3rem)">${esc(SIM.titulo)}</h1></div>
       ${items.map(({ key, it, g, gi, p }) => {
         let pre = "";
@@ -4089,7 +4116,7 @@
         reg(key, it, { exam: true, mode: "exam" });
         return pre + renderItem(it, key, it.n, { exam: true, mode: "exam" });
       }).join("")}
-      <div class="cta-band mt"><div><h2>Terminaste?</h2><p>Entrega a prova para veres a tua nota e as correções.</p><div class="row" style="margin-top:18px"><button class="btn btn-yellow" type="button" data-act="sim-submit">Entregar prova</button></div></div>${lince()}</div>
+      <div class="cta-band mt"><div><h2>Terminaste?</h2><p>Entrega a prova para veres a tua nota e as correções.</p><div class="row" style="margin-top:18px"><button class="btn btn-yellow" type="button" data-act="sim-submit">Entregar prova</button><button class="btn btn-glass" type="button" data-act="sim-sair">Sair sem entregar</button></div></div>${lince()}</div>
     </div>`;
     items.forEach(({ key, it }) => {
       const a = simAns(key), el = document.getElementById("q-" + key);
@@ -4157,14 +4184,16 @@
         if (it.tipo === "completar") body += it.sub.map((s, si) => `<p class="sub-q">${s.label}</p><div class="opts">${s.opcoes.map((o, i) => `<div class="opt ${i === s.certa ? "right" : (a.sel && a.sel[si] === i ? "wrong" : "")}"><span class="l">${i + 1}</span><span>${o}</span></div>`).join("")}</div>`).join("");
         if (auto != null) body += fbHTML(!!auto, `${auto}/${max} pontos`, it.explicacao);
         else {
-          const sc = (st.sim.scores && st.sim.scores[key]) || 0;
+          const sc0 = (st.sim.scores || {})[key], sc = sc0 || 0, np = wordCount(a.text || ""), dela = !!(st.sim.ia && st.sim.ia[key]), curta = np < 5;
           body += `<p class="eyebrow" style="margin-top:6px">A tua resposta</p><div class="textbox" style="white-space:pre-wrap;font-weight:600">${a.text ? esc(a.text) : '<span class="muted">Sem resposta.</span>'}</div>
             <div class="solution">${solutionHTML(it)}</div>
-            <div class="score-row"><label for="sc-${key}">A tua cotação:</label><input type="range" id="sc-${key}" min="0" max="${max}" step="1" value="${sc}" data-act="sim-score" data-key="${key}"><span class="num" id="scv-${key}"><b>${sc}</b>/${max}</span>
-            ${a.text ? `<button type="button" class="btn btn-primary btn-sm ai-only" data-act="sim-ai" data-key="${key}">${ic("sparkle")} ${st.sim.ia && st.sim.ia[key] ? "Corrigir outra vez" : "Corrigir com IA"}</button>` : ""}</div><div class="ai-slot">${st.sim.ia && st.sim.ia[key] ? aiResultHTML(st.sim.ia[key], it, wordCount(a.text || "")) : ""}</div>`;
+            <div class="score-row"><label for="sc-${key}" id="scl-${key}">${dela ? "Cotação do Lince:" : "A tua cotação:"}</label><input type="range" id="sc-${key}" min="0" max="${max}" step="1" value="${sc}" data-act="sim-score" data-key="${key}"><span class="num" id="scv-${key}"><b>${sc0 == null && !curta ? "?" : sc}</b>/${max}</span>
+            ${curta ? "" : `<button type="button" class="btn btn-primary btn-sm ai-only" data-act="sim-ai" data-key="${key}">${ic("sparkle")} ${dela ? "Corrigir outra vez" : "Corrigir com IA"}</button>`}</div>
+            ${curta && !dela ? `<p class="score-n">${np ? "A resposta tem menos de 5 palavras, por isso o Lince não a corrige e conta zero." : "Ficou em branco e conta zero."} Se respondeste no papel, dá tu a cotação na barra.</p>` : ""}<div class="ai-slot">${st.sim.ia && st.sim.ia[key] ? aiResultHTML(st.sim.ia[key], it, wordCount(a.text || "")) : ""}</div>`;
         }
         return pre + `<article class="q" id="q-${key}"><div class="q-head"><div class="q-num">${esc(it.n)}</div><div class="q-body"><div class="q-meta">${chipsFor(it, { exam: true })}</div>${body}</div></div></article>`;
       }).join("")}
+      <div class="sim-fim"><button class="btn btn-primary" type="button" data-act="sim-other">${SIM.pronto ? "Escolher outro teste" : "Escolher outro simulado"}</button><button class="btn btn-ghost" type="button" data-act="sim-reset">Repetir este</button></div>
     </div>`;
   }
   function updateSimTotal() {
@@ -4256,6 +4285,7 @@
       st.sim.scores = st.sim.scores || {}; st.sim.scores[key] = pts; st.sim.ia = Object.assign({}, st.sim.ia, { [key]: r }); saveSim();
       const range = document.getElementById("sc-" + key); if (range) range.value = pts;
       const v = document.getElementById("scv-" + key); if (v) v.innerHTML = `<b>${pts}</b>/${it.cotacao || 13}`;
+      const lb = document.getElementById("scl-" + key); if (lb) lb.textContent = "Cotação do Lince:";
       updateSimTotal();
     } catch (e) { slot.innerHTML = `<div class="fb info">${erroIA(e, "correcao") || ""} Não foi possível corrigir agora. Dá a tua cotação com base na proposta de resolução.</div>`; }
     finally { btn.disabled = false; }
@@ -5559,14 +5589,23 @@
         break;
       }
       case "sim-start": {
-        if (st.sim && !st.sim.submitted && st.sim.id !== a.dataset.id && !a.dataset.ok && Object.keys(st.sim.answers || {}).length) {
-          openModal(`<h3>Tens uma prova a meio</h3><p class="muted" style="font-weight:600">«${esc(SIM.titulo)}» ainda não foi entregue. Se começares outra, essas respostas perdem-se.</p><div class="row"><button class="btn btn-primary" type="button" data-act="sim-start" data-id="${esc(a.dataset.id)}" data-ok="1">Começar a nova</button><button class="btn btn-ghost" type="button" data-act="modal-close">Voltar</button></div>`); break;
-        }
-        if (a.dataset.ok) closeModal();
+        /* outra prova a meio: guarda-se sozinha e continua mais tarde */
+        if (st.sim && !st.sim.submitted && st.sim.id !== a.dataset.id) { const tit = SIM.titulo; if (simPausar()) toast(`<span class="tl">${lince()}</span><div><b>«${esc(tit)}» ficou guardado</b><span>Continuas quando quiseres, com o mesmo tempo.</span></div>`, 5000); }
         clearInterval(timerInt); SIM = provaDe(a.dataset.id); if (SIM.pronto && !temPlus()) break;
+        { const P = simGuardadas(); if (P[SIM.id]) { delete P[SIM.id]; store.set("simPausa", P); } }
         st.sim = { id: SIM.id, startedAt: Date.now(), submitted: false, answers: {}, scores: {} }; saveSim(); renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); break;
       }
-      case "sim-other": st.sim = null; saveSim(); renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); break;
+      case "sim-voltar": {
+        if (!simRetomar(a.dataset.id)) break; GC.event("prova-continuar");
+        const h = SIM.pronto ? "#testes-prontos/" + SIM.id : "#simulado";
+        if (location.hash !== h) location.hash = h; else { renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); } break;
+      }
+      case "sim-sair":
+        if (!st.sim || !Object.keys(st.sim.answers || {}).length) { simSair(); break; }
+        openModal(`<h3>Sair ${SIM.pronto ? "deste teste" : "desta prova"}?</h3><p class="muted" style="font-weight:600">As tuas respostas ficam guardadas e o relógio para. Podes fazer outro e voltar a este quando quiseres.</p><div class="row"><button class="btn btn-primary" data-act="sim-sair-ok" type="button">Guardar e sair</button><button class="btn btn-ghost" data-act="modal-close" type="button">Ficar</button></div>`);
+        break;
+      case "sim-sair-ok": closeModal(); simSair(); break;
+      case "sim-other": simSair(); break;
       case "sim-submit":
         openModal(`<h3>Entregar a prova?</h3><p class="muted" style="font-weight:600">Depois de entregar não podes alterar as respostas.</p><div class="row"><button class="btn btn-primary" data-act="sim-confirm" type="button">Entregar</button><button class="btn btn-ghost" data-act="modal-close" type="button">Continuar a prova</button></div>`);
         break;
@@ -5576,6 +5615,7 @@
         renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" });
         const card = document.getElementById("result-card");
         if (card) { const [x, y] = centerOf(card); confetti(x, Math.min(y, 260), 60); addXP(50, "sim:" + st.sim.startedAt, x, 200); }
+        if (temPlus() && simPorFazer().length) simTudo(); /* no Nota20+ a correção da prova está incluída: começa sozinha */
         break;
       }
       case "sim-reset":
