@@ -1,0 +1,350 @@
+/* ============================================================
+   Nota20 · extras
+   Explicação de hoje, sorteio dos testes prontos, envelope dos
+   simulados, «pedir aos pais» e contas da página inicial.
+   A aplicação (app.js) chama isto no arranque e passa as funções de que precisa.
+   ============================================================ */
+window.N20_EXTRAS = function (A) {
+  "use strict";
+  const { $, $$, esc, ic, icFill, lince, strip, store, st, C, D, TOPICS, app, REDUCED, GC } = A;
+  const AUTO = ["mc", "multi", "completar"];
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const anima = (el, k, o) => (el && el.animate && !REDUCED ? el.animate(k, Object.assign({ fill: "both", easing: "cubic-bezier(.2,.8,.2,1)" }, o)).finished.catch(() => {}) : Promise.resolve());
+  const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+  /* ============================================================
+     TESTES PRONTOS: em cada matéria sai um teste diferente
+     ============================================================ */
+  const baseDe = (id) => String(id || "").split("--")[0];
+  const feitos = () => Object.entries(st.simHist).filter(([k]) => /^tp-/.test(k)).map(([k, v]) => [k, (v && v.at) || 0]);
+  const histDe = (m) => feitos().filter(([k]) => baseDe(k) === m).sort((a, b) => b[1] - a[1]).map(([k, at]) => ({ id: k, at, total: st.simHist[k].total }));
+  const meioDe = (m) => Object.keys(A.simGuardadas()).find((k) => baseDe(k) === m);
+  /* o teste que saiu nesta matéria e ainda não foi feito; outro = sortear de novo */
+  function mesa(m, outro) {
+    const S = store.get("prontoMesa", {}), a = S[m], bom = a && D.testeDe(a) && !st.simHist[a];
+    if (bom && !outro) return { t: D.testeDe(a), novo: false };
+    S[m] = D.testeSorteia(m, feitos(), outro ? a : null); store.set("prontoMesa", S);
+    return { t: D.testeDe(S[m]), novo: true };
+  }
+  const nPerg = (t) => t.grupos.reduce((s, g) => s + g.partes.reduce((a, p) => a + p.itens.length, 0), 0);
+  function folhaTeste(t, plus) {
+    const P = t.grupos[0].partes[0], n = nPerg(t);
+    return `<article class="tp-folha" id="bj-f">${A.folhaCab(t)}<h2>${esc(t.grupos[0].nome)}</h2><div class="tp-txt">${P.texto}</div>
+      <div class="tp-q"><b>1.</b><p>${P.itens[0].enunciado}</p><span>${P.itens[0].cotacao}</span></div>
+      <div class="tp-resto" aria-hidden="true">${[2, 3, 4, 5].map((k) => `<div class="tp-q"><b>${k}.</b><p><i style="width:${96 - k * 3}%"></i><i style="width:${48 + k * 6}%"></i></p><span>20</span></div>`).join("")}</div>
+      <p class="tp-mais">${plus ? "Mais" : `${ic("lock", 'width="16" height="16"')} Mais`} ${n - 1} perguntas no teste completo</p></article>`;
+  }
+  const saiuHTML = (t) => `<small>Saiu-te este teste</small><b>${esc(t.curto)}</b><span>Leitura e gramática: ${esc(t.texto2)}</span>`;
+  function testeDet(t) {
+    const plus = A.temPlus(), H = histDe(t.id), meio = plus && meioDe(t.id), x = plus && !meio ? mesa(t.id) : { t: meio ? D.testeDe(meio) : t, novo: false }, s = x.t, TX = D.testeTextos(t.id, feitos()), n = nPerg(s);
+    app.innerHTML = `<div class="wrap tp" style="padding-bottom:60px"><a class="tp-volta" href="#testes-prontos">Todas as matérias</a>
+      <div class="tp-det"><div class="tp-info"><h1>${esc(t.titulo)}</h1><p>${plus ? "De cada vez sai um teste diferente. Primeiro, os textos que ainda não fizeste." : `Cada vez que abres, sai um teste diferente. Nesta matéria pode sair-te ${TX.length === 1 ? "este texto" : `um de ${TX.length} textos`}.`}</p>
+        ${plus ? `<div class="bj-s" id="bj-s" aria-live="polite">${saiuHTML(s)}</div>` : ""}
+        <dl><div><dt>Tempo</dt><dd>${s.duracao} min</dd></div><div><dt>Perguntas</dt><dd>${n}</dd></div><div><dt>Total</dt><dd>200 pontos</dd></div></dl>
+        ${meio ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-voltar" data-id="${meio}">Continuar o teste</button><p class="small muted">Ficou a meio, com ${A.simTempoMeio(meio)} minutos por usar. <button type="button" class="linklike" data-act="sim-start" data-id="${meio}">Começar do zero</button></p>`
+        : plus ? `<div class="bj-b"><button class="btn btn-ouro ld-big" type="button" id="bj-go" data-act="sim-start" data-id="${s.id}">Começar este teste</button><button class="btn btn-soft" type="button" data-act="bj-outro" data-m="${t.id}">${CARTAS} Sortear outro</button></div>` : ""}
+        <ul class="bj-l" id="bj-l">${TX.map((q) => `<li class="${q.saiu ? "ok" : ""}">${ic(q.saiu ? "check" : plus ? "file" : "lock")}<span>${esc(q.nome)}</span></li>`).join("")}</ul>
+        ${H.length ? `<p class="small muted" style="margin:14px 0 0">Já fizeste ${pl(H.length, "teste", "testes")} desta matéria. Última nota: ${A.v1(H[0].total / 10)} valores.</p>` : ""}
+        ${plus ? "" : A.plusCaixa(true)}</div>
+      <div class="bj" id="bj"><i></i><i></i><i></i><i></i>${folhaTeste(s, plus)}</div></div>${plus ? "" : A.provaUma(t)}</div>`;
+    if (x.novo) baralhar();
+  }
+  const CARTAS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.5c5 0 5.5 10 10.5 10H21M3 17h3.5c1.8 0 3-1.300 3.900-3M14.500 9c.700-1.200 1.500-2 2.500-2H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>`;
+  /* as folhas baralham-se, e a que saiu vem para a frente */
+  async function baralhar(novo) {
+    const bj = document.getElementById("bj"); if (!bj || REDUCED) { if (novo) novo(); return; }
+    const f = document.getElementById("bj-f"), I = $$("i", bj), go = document.getElementById("bj-go"); bj.classList.add("mexe"); if (go) go.disabled = true;
+    A.haptic("leve");
+    await anima(f, [{ transform: "none", opacity: 1 }, { transform: "translate3d(-46%, 10px, -120px) rotateY(58deg) rotateZ(-7deg)", opacity: 0 }], { duration: 300, easing: "cubic-bezier(.5,0,.9,.5)" });
+    if (novo) novo();
+    await Promise.all(I.map((el, i) => { const l = i % 2 ? 1 : -1, d = 34 + i * 6; return anima(el, [
+      { transform: getComputedStyle(el).transform, zIndex: i }, { transform: `translate3d(${l * d}%, ${-14 + i * 7}px, ${120 - i * 24}px) rotateY(${l * -26}deg) rotateZ(${l * 7}deg)`, zIndex: 9 - i, offset: .28 },
+      { transform: `translate3d(${-l * 5}%, ${i * 5}px, ${-i * 18}px) rotateZ(${-l * 2}deg)`, zIndex: 9 - i, offset: .52 }, { transform: `translate3d(${-l * d * .8}%, ${10 - i * 6}px, ${90 - i * 20}px) rotateY(${l * 24}deg) rotateZ(${-l * 6}deg)`, zIndex: i, offset: .76 },
+      { transform: getComputedStyle(el).transform, zIndex: i }], { duration: 860, delay: i * 45, easing: "ease-in-out" }); }));
+    const f2 = document.getElementById("bj-f"); if (!f2) return;
+    A.haptic("ok");
+    await anima(f2, [{ transform: "translate3d(0, 60px, -160px) rotateX(-24deg) scale(.86)", opacity: 0 }, { transform: "translate3d(0, -10px, 60px) rotateX(3deg) scale(1.015)", opacity: 1, offset: .62 }, { transform: "none", opacity: 1 }], { duration: 620 });
+    f2.getAnimations && f2.getAnimations().forEach((a) => a.cancel()); I.forEach((e) => e.getAnimations && e.getAnimations().forEach((a) => a.cancel()));
+    bj.classList.remove("mexe"); const g2 = document.getElementById("bj-go"); if (g2) g2.disabled = false;
+  }
+  function outroTeste(m) {
+    const bj = document.getElementById("bj"); if (bj && bj.classList.contains("mexe")) return;
+    const { t } = mesa(m, true); GC.event("teste-sortear");
+    baralhar(() => {
+      const f = document.getElementById("bj-f"), s = document.getElementById("bj-s"), g = document.getElementById("bj-go"); if (!f) return;
+      const tmp = document.createElement("div"); tmp.innerHTML = folhaTeste(t, true); const nf = tmp.firstElementChild; if (!REDUCED) nf.style.opacity = "0"; f.replaceWith(nf);
+      if (!REDUCED) setTimeout(() => { nf.style.opacity = ""; }, 60);
+      if (s) s.innerHTML = saiuHTML(t); if (g) g.dataset.id = t.id; A.formatPoems(nf);
+    });
+  }
+  /* no fim de um teste: seguir logo para outro da mesma matéria */
+  const outroDaMateria = (id) => { const m = baseDe(id), t = A.PRONTOS.find((x) => x.id === m); return t ? `<button class="btn btn-ouro" type="button" data-act="bj-seguinte" data-m="${m}">Sortear outro de ${esc(t.titulo)}</button>` : ""; };
+
+  /* ============================================================
+     ENVELOPE DO EXAME: os simulados abrem como no dia da prova
+     ============================================================ */
+  function envelope(sm, o = {}) {
+    return `<div class="ev ${o.bloq ? "bloq" : ""}" id="ev" role="button" tabindex="0" data-act="${o.bloq ? "ev-bloq" : "ev-abrir"}" ${o.id ? `data-id="${o.id}"` : ""} aria-label="${o.bloq ? "Envelope fechado: faz parte do plano Completo" : `Abrir o envelope: ${esc(sm)}`}">
+      <div class="ev-c"><div class="ev-v"></div><div class="ev-p"><b>Exame de Português</b><em>${esc(sm)}</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="ev-a"></div><div class="ev-b"><span><small>Prova 639</small><b id="ev-t">${esc(sm)}</b><small>120 minutos</small></span></div><div class="ev-t"></div>
+        <div class="ev-s">${o.bloq ? ic("lock") : "<b>20</b>"}</div></div><div class="ev-o"></div></div>`;
+  }
+  function simuladoIntro(SIMS) {
+    const bloq = !A.temMod("exames"), H = st.simHist, G2 = A.simGuardadas(), meio = SIMS.findIndex((s) => G2[s.id]), novo = SIMS.findIndex((s) => !H[s.id]);
+    if (st.evI == null) st.evI = meio >= 0 ? meio : Math.max(0, novo);
+    const i = Math.min(st.evI, SIMS.length - 1), s = SIMS[i], h = H[s.id], aMeio = !bloq && A.simMeio(s.id);
+    app.innerHTML = `<div class="evp"><div class="wrap evp-g">
+        <div class="evp-t"><h1>${bloq ? "O exame está fechado neste envelope." : "Abre o envelope. O relógio começa."}</h1>
+          <p>${bloq ? `${SIMS.length} exames originais no formato oficial, com 120 minutos e nota no fim. Fazem parte do plano Completo.` : "Prova completa no formato oficial, com nota no fim. Faz uma por semana nas últimas semanas."}</p>
+          <div class="ev-l" role="group" aria-label="Escolhe o simulado">${SIMS.map((x, k) => { const hh = H[x.id]; return `<button type="button" data-act="ev-n" data-i="${k}" aria-pressed="${k === i}"><b>${esc(x.titulo).replace(/^(.*)(n\.º \d+)$/, "<span>$1</span>$2")}</b><small>${!bloq && G2[x.id] ? "Ficou a meio" : hh ? `${A.v1(hh.total / 10)} valores` : "Por fazer"}</small></button>`; }).join("")}</div>
+          ${bloq ? `<div class="ld-b"><button class="btn btn-ouro ld-big" type="button" data-act="paywall" data-r="simulado">Abrir com o Completo</button></div>${paisLink()}`
+          : aMeio ? `<div class="ld-b"><button class="btn btn-ouro ld-big" type="button" data-act="sim-voltar" data-id="${s.id}">Continuar</button></div><p class="ev-n">Ficou a meio, com ${A.simTempoMeio(s.id)} minutos por usar. <button type="button" class="linklike" data-act="ev-abrir" data-id="${s.id}">Começar do zero</button></p>`
+          : `<div class="ld-b"><button class="btn btn-ouro ld-big" type="button" data-act="ev-abrir" data-id="${s.id}">${h ? "Fazer outra vez" : "Abrir o envelope"}</button></div>`}</div>
+        ${envelope(s.titulo, { bloq, id: s.id })}
+      </div></div>
+      <div class="wrap" style="padding:30px 0 60px"><div class="ev-r"><p><b>120 minutos</b>e mais 30 de tolerância, como no exame.</p><p><b>200 pontos</b>10 perguntas obrigatórias e as 3 melhores das 5 opcionais.</p><p><b>Escreves onde quiseres</b>na app${A.FOTO_ON ? " ou no papel, e tiras foto" : ""}. O Lince corrige no fim.</p></div></div>`;
+    envTilt();
+  }
+  function envTilt() {
+    const ev = document.getElementById("ev"); if (!ev || REDUCED || A.TOQUE) return;
+    const c = $(".ev-c", ev), z = ev.closest(".evp") || ev;
+    z.addEventListener("pointermove", (e) => { if (ev.classList.contains("abre")) return; const r = ev.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / innerWidth, y = (e.clientY - r.top - r.height / 2) / innerHeight; c.style.transform = `rotateX(${8 - y * 16}deg) rotateY(${-14 + x * 30}deg)`; });
+    z.addEventListener("pointerleave", () => { c.style.transform = ""; });
+  }
+  function envEscolhe(i) {
+    st.evI = i; const y = scrollY, ev = document.getElementById("ev");
+    const troca = () => { simuladoIntro(A.SIMS); A.enhance(app); scrollTo(0, y); };
+    if (!ev || REDUCED) { troca(); return; }
+    anima($(".ev-c", ev), [{ transform: "rotateX(8deg) rotateY(-14deg)" }, { transform: "rotateX(8deg) rotateY(76deg) translateX(40px)", opacity: .2 }], { duration: 190, easing: "ease-in" }).then(() => { troca(); const c = $("#ev .ev-c"); anima(c, [{ transform: "rotateX(8deg) rotateY(-96deg) translateX(-40px)", opacity: .2 }, { transform: "rotateX(8deg) rotateY(-14deg)", opacity: 1 }], { duration: 380 }).then(() => c && c.getAnimations().forEach((a) => a.cancel())); });
+  }
+  /* o selo parte, a aba sobe e a prova sai; carregar outra vez salta a animação */
+  let evSalta = null;
+  async function envAbre(id) {
+    const ev = document.getElementById("ev"), segue = () => { evSalta = null; const f = $(".ev-br"); A.simStart(id); if (f) anima(f, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 }).then(() => f.remove()); };
+    if (evSalta) { evSalta(); return; }
+    if (!ev || REDUCED) { A.simStart(id); return; }
+    GC.event("envelope-abrir"); let fim = false; evSalta = () => { if (!fim) { fim = true; segue(); } };
+    ev.classList.add("abre"); const r = ev.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) ev.scrollIntoView({ block: "center", behavior: "smooth" });
+    A.haptic("leve"); await espera(520); A.haptic("ok"); await espera(1150); if (fim) return;
+    const b = document.createElement("div"); b.className = "ev-br"; document.body.appendChild(b); await anima(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-in" }); evSalta && evSalta();
+  }
+  function treme(el) { A.haptic("erro"); return anima(el, [0, -9, 8, -6, 4, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 380, easing: "ease-in-out", fill: "none" }); }
+
+  /* ============================================================
+     EXPLICAÇÃO DE HOJE: 15 minutos, uma coisa de cada vez
+     ============================================================ */
+  const GRATIS = "funcoes-sintaticas";
+  const exHist = () => store.get("explicHist", []);
+  const itensDe = (t) => { const idx = A.itemIndex(); return t.exercicios.map((_, i) => `t-${t.id}-${i}`).filter((k) => idx.has(k) && AUTO.includes(idx.get(k).item.tipo) && !idx.get(k).item.texto); };
+  const temEx = (t) => !!t && !!(D.explica && D.explica[t.id]) && itensDe(t).length >= 4;
+  const exPode = (t) => temEx(t) && A.canOpen(t);
+  const rica = (x) => esc(x).replace(/\*([^*]+)\*/g, "<b>$1</b>");
+  /* o tema de hoje: primeiro o teste marcado, depois o ponto fraco, depois o que mais sai no exame */
+  function exTema(fora) {
+    const H = exHist(), vistos = H.map((x) => x[1]), rec = vistos.slice(-5).concat(fora || []), livre = A.unlocked(), pode = livre ? exPode : temEx;
+    const saiu = (t) => A.saiuEm(t.id).length, porque = (t) => { const n = saiu(t), i = A.prevIdx(t.id); return n > 1 ? `Saiu em ${n} das ${A.nProvas} provas que analisámos.` : i >= 0 && i < 8 ? "Está entre os temas mais prováveis para 2027." : "É matéria do programa que ainda não reviste."; };
+    if (!livre && !H.length) return { t: A.topicById(GRATIS), pq: `É o que mais sai: apareceu em ${saiu(A.topicById(GRATIS))} das ${A.nProvas} provas que analisámos.` };
+    const T = store.get("teste", null), dd = T ? Math.round((new Date(T.data + "T00:00:00") - new Date(A.dkey(new Date()) + "T00:00:00")) / 864e5) : -1;
+    if (dd >= 0 && dd <= 14) { const x = (T.tops || []).map(A.topicById).filter(pode).find((t) => !rec.includes(t.id)); if (x) return { t: x, pq: dd === 0 ? "O teu teste é hoje." : `Sai no teu teste, ${dd === 1 ? "amanhã" : `daqui a ${dd} dias`}.` }; }
+    const f = A.pontoFraco(); if (f && pode(f.t) && !rec.slice(-2).concat(fora || []).includes(f.t.id)) return { t: f.t, pq: `Acertaste ${f.d.ok} de ${f.d.n} perguntas. É aqui que tens mais a ganhar.` };
+    const g = A.diagFracos().find((t) => pode(t) && !rec.includes(t.id)); if (g) return { t: g, pq: "Falhaste esta matéria no diagnóstico." };
+    const ano = store.get("testeAno", ""), an = (t) => (ano && /^1[012]/.test(t.ano || "") && t.ano > ano ? 1 : 0), pi = (t) => { const i = A.prevIdx(t.id); return i < 0 ? 99 : i; };
+    const ord = TOPICS.filter(pode).sort((a, b) => an(a) - an(b) || saiu(b) - saiu(a) || pi(a) - pi(b));
+    const x = ord.find((t) => !vistos.includes(t.id) && !(fora || []).includes(t.id)) || ord.find((t) => !rec.includes(t.id)) || ord[0]; return x ? { t: x, pq: porque(x) } : null;
+  }
+  /* quem ainda pode experimentar continua grátis; os outros veem o que desbloqueiam */
+  const exSegue = (txt) => (A.testeDisp() ? `<p>Os primeiros 7 dias são grátis e sem cartão. Depois pagas ${esc(C.PRECO)} uma vez, até ao exame.</p><div class="ld-b"><button class="btn btn-ouro ld-big" type="button" data-act="teste">Continuar grátis 7 dias</button></div>`
+    : `<p>Uma por dia, sobre o que mais te falta, até ao exame. Pagas ${esc(C.PRECO)} uma vez, não por hora.</p><div class="ld-b"><button class="btn btn-ouro ld-big" type="button" data-act="paywall" data-r="explicacao">${txt}</button></div>`) + paisLink();
+  /* quem não tem o Completo faz uma explicação, por inteiro */
+  const exLivre = () => A.unlocked() || !exHist().length;
+  let EX = null; /* sessão a decorrer */
+  function exGuarda() { store.set("explic", EX ? { d: A.today(), t: EX.t.id, i: EX.i, res: EX.res, ks: EX.ks, pq: EX.pq, t0: EX.t0, esc: EX.esc } : null); }
+  function exMonta(t, pq, g) {
+    const ks0 = itensDe(t), nota = (k) => { const r = st.res[k]; return !r ? 0 : r.ok ? 2 : 1; };
+    const ks = g && g.ks ? g.ks : ks0.map((k, i) => [k, nota(k), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]).slice(0, 6);
+    const pts = D.explica[t.id].c, aq = ks.slice(0, 2), tr = ks.slice(2, 6);
+    const P = [{ f: 0, tipo: "abre" }, ...aq.map((k) => ({ f: 1, tipo: "perg", k })), ...pts.map((p, i) => ({ f: 2, tipo: "ponto", p, i, n: pts.length })), ...tr.map((k) => ({ f: 3, tipo: "perg", k })), { f: 4, tipo: "escreve" }, { f: 5, tipo: "fim" }];
+    EX = { t, pq, ks, P, pts, i: g ? Math.min(g.i, P.length - 1) : 0, res: g ? g.res : [], t0: g ? g.t0 : Date.now(), esc: g ? g.esc : false };
+  }
+  const FASES = ["", "Aquecer", "Perceber", "Treinar", "Escrever"];
+  const foco = (on, tudo) => { document.body.classList.toggle("ex-on", on); document.body.classList.toggle("ex-foco", on && !!tudo); };
+  function explicacao() {
+    foco(true);
+    const g = store.get("explic", null);
+    if (!EX && g && g.d === A.today()) { const t = A.topicById(g.t); if (t && (A.unlocked() || !exHist().length)) exMonta(t, g.pq, g); }
+    if (!EX || (EX.i === 0 && EX.P[0].tipo === "abre")) {
+      if (!exLivre()) return exFechada();
+      const x = exTema(); if (!x || !x.t) { location.hash = "#estudar"; return; }
+      exMonta(x.t, x.pq);
+    }
+    exPinta();
+  }
+  function exPinta(dir) {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    const p = EX.P[EX.i], tot = EX.P.length - 2, k = `zq-ex-${A.today().replace(/-/g, "").slice(2)}${EX.t.id.length}-${EX.i}`;
+    A.ouvir(null); foco(true, p.tipo !== "abre" && p.tipo !== "fim");
+    if (p.tipo === "abre") return exAbre();
+    if (p.tipo === "fim") return exFim();
+    const barra = [1, 2, 3, 4].map((f) => { const L = EX.P.map((x, i) => [x, i]).filter(([x]) => x.f === f); return `<span class="${p.f === f ? "on" : ""}" style="flex:${L.length}"><i style="--w:${L.filter(([, i]) => i < EX.i).length / L.length}"></i></span>`; }).join("");
+    let corpo = "";
+    if (p.tipo === "perg") { const e = A.itemIndex().get(p.k); delete st.res[k]; A.reg(k, e.item, {}); corpo = `<div class="exq">${A.renderItem(e.item, k, "?", {})}</div><div class="exn" id="exn"></div>`; }
+    if (p.tipo === "ponto") corpo = `<div class="exc" id="exc">${EX.pts.slice(p.i).reverse().map((x, j, l) => { const z = l.length - 1 - j; return `<article class="exc-i" style="--z:${z}" ${z ? 'aria-hidden="true"' : ""}><small>${p.i + z + 1} de ${p.n}</small><h2>${esc(x[0])}</h2><p>${rica(x[1])}</p><p class="exc-e"><b>Exemplo</b>${rica(x[2])}</p></article>`; }).join("")}</div>
+      <div class="exc-b"><button class="btn btn-ouro ld-big" type="button" data-act="ex-percebi">Percebi</button><button class="btn btn-soft ai-only" type="button" data-act="ex-outra">${ic("chat")} Explica de outra forma</button>${"speechSynthesis" in window ? `<button class="btn btn-soft" type="button" data-act="ex-ouvir" aria-pressed="false">${ic("volume")} Ouvir</button>` : ""}</div><div class="exc-r" id="exc-r" aria-live="polite"></div>`;
+    if (p.tipo === "escreve") { const it = exEscrita(); A.reg(it.k, it.item, {}); corpo = `<div class="exq">${A.renderItem(it.item, it.k, "?", {})}</div><div class="exn"><button class="btn btn-ouro" type="button" data-act="ex-escrito">Já escrevi, acabar</button><button class="btn btn-soft" type="button" data-act="ex-seg">Saltar</button></div>`; }
+    const titulo = { 1: "Duas para aquecer", 2: "O que tens mesmo de saber", 3: "Agora treina", 4: "Escreve tu" }[p.f];
+    app.innerHTML = `<div class="wrap exw"><div class="ex-top"><button class="ex-x" type="button" data-act="ex-sair" aria-label="Sair da explicação">${ic("x")}</button><div class="ex-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${EX.i}" aria-label="${FASES[p.f]}">${barra}</div></div>
+      <div class="ex-h">${lince()}<div><small>${esc(EX.t.titulo)}</small><h1>${titulo}</h1></div></div>
+      <div class="ex-c">${corpo}</div></div>`;
+    A.enhance(app); if (p.tipo === "ponto") exAltura();
+    scrollTo({ top: 0, behavior: "instant" });
+    if (dir) anima($(".ex-c", app), [{ transform: "translate3d(46px,0,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, fill: "none" });
+    if (p.tipo === "perg") A.ouvir((key, ok) => { if (key !== k) return false; const r = st.res[k]; st.res[p.k] = { sel: r && r.sel, ok }; delete st.res[k]; A.saveRes(); A.srsUpdate(p.k, ok); EX.res.push(ok); exGuarda(); const x = document.getElementById("exn"); if (x) { x.innerHTML = `<button class="btn btn-ouro ld-big" type="button" data-act="ex-seg">Seguinte</button>`; const b = $("button", x); b.focus({ preventScroll: true }); const rb = b.getBoundingClientRect(); if (rb.bottom > innerHeight - 70) b.scrollIntoView({ block: "center", behavior: "smooth" }); } return true; });
+  }
+  /* a altura do baralho é a do cartão mais comprido, para nada saltar de um para o outro */
+  function exAltura() {
+    const c = document.getElementById("exc"); if (!c) return; const m = document.createElement("div"); m.className = "exc exc-m"; c.after(m);
+    m.innerHTML = EX.pts.map((x) => `<article class="exc-i"><small>1</small><h2>${esc(x[0])}</h2><p>${rica(x[1])}</p><p class="exc-e"><b>Exemplo</b>${rica(x[2])}</p></article>`).join("");
+    c.style.height = Math.ceil(Math.max(...$$(".exc-i", m).map((e) => e.getBoundingClientRect().height))) + 4 + "px"; m.remove();
+  }
+  addEventListener("resize", () => { if (EX && document.getElementById("exc")) exAltura(); });
+  /* ler o cartão em voz alta, com a voz portuguesa do telemóvel */
+  function exLe(b) {
+    const S = window.speechSynthesis, p = EX && EX.P[EX.i]; if (!S || !p || p.tipo !== "ponto") return;
+    const fim = () => { b.setAttribute("aria-pressed", "false"); b.innerHTML = `${ic("volume")} Ouvir`; };
+    if (b.getAttribute("aria-pressed") === "true") { S.cancel(); fim(); return; }
+    A.ttsStop(); S.cancel(); const u = new SpeechSynthesisUtterance([p.p[0], p.p[1], "Por exemplo. " + p.p[2]].join(". ").replace(/\*/g, "").replace(/ \/ /g, ", ")), V = S.getVoices();
+    u.lang = "pt-PT"; const v = V.find((x) => /^pt[-_]PT/i.test(x.lang)); if (v) u.voice = v; u.onend = u.onerror = fim;
+    b.setAttribute("aria-pressed", "true"); b.innerHTML = `${ic("pause")} Parar`; S.speak(u); GC.event("explicacao-ouvir");
+  }
+  /* uma pergunta de resposta aberta do tema; se não houver, explicar por palavras próprias */
+  function exEscrita() {
+    const idx = A.itemIndex(), t = EX.t, w = D.explica[t.id].w; if (w) return { k: `ex-escreve-${t.id}`, item: { tipo: "aberta", cotacao: 13, enunciado: w[0], resolucao: w[1], criterios: w[2] } };
+    const L = t.exercicios.map((_, i) => `t-${t.id}-${i}`).filter((x) => idx.has(x) && idx.get(x).item.tipo === "aberta" && !idx.get(x).item.texto), k = L.find((x) => !st.drafts[x]) || L[0];
+    return k ? { k, item: idx.get(k).item } : { k: `ex-escreve-${t.id}`, item: { tipo: "aberta", cotacao: 13, enunciado: `Fecha os apontamentos e explica por palavras tuas, em 4 a 6 linhas: <b>${esc(t.titulo)}</b>. Dá um exemplo.`, criterios: EX.pts.map((p) => esc(p[0])), resolucao: `<ul>${EX.pts.map((p) => `<li>${rica(p[1])}</li>`).join("")}</ul>` } };
+  }
+  function exAbre() {
+    const t = EX.t, H = exHist(), n = H.length;
+    app.innerHTML = `<div class="wrap exw ex-0"><div class="ex0"><div class="ex0-t"><p class="ex0-k">${n ? `A tua ${n + 1}.ª explicação` : "A tua primeira explicação"}</p><h1>${esc(t.titulo)}</h1><p class="ex0-p">${esc(EX.pq)}</p>
+        <ol><li><b>Aqueces</b><span>2 perguntas</span></li><li><b>Percebes</b><span>${EX.pts.length} ideias, uma de cada vez</span></li><li><b>Treinas</b><span>${EX.ks.length - 2} perguntas</span></li><li><b>Escreves</b><span>1 resposta tua</span></li></ol>
+        <button class="btn btn-ouro ld-big" type="button" data-act="ex-comeca">Começar, são 15 minutos</button>
+        ${A.unlocked() ? `<button class="ex0-l" type="button" data-act="ex-tema">Quero outro tema</button>` : `<p class="ex0-n">Grátis${A.semConta() ? " e sem conta" : ""}. A explicação de cada dia faz parte do Completo.</p>`}</div>
+      <div class="ex0-b" aria-hidden="true"><i></i><i></i><i></i><div>${lince()}</div></div></div></div>`;
+    A.enhance(app);
+  }
+  function exFim() {
+    const t = EX.t, ok = EX.res.filter(Boolean).length, n = EX.res.length, min = Math.max(1, Math.min(90, Math.round((Date.now() - EX.t0) / 6e4))), livre = A.unlocked();
+    const H = exHist(), nova = !EX.fechada;
+    if (nova) { EX.fechada = true; H.push([A.today(), t.id, ok, n]); store.set("explicHist", H.slice(-150)); store.set("explic", null); st.studied.add(t.id); A.saveStudied(); GC.event("explicacao-fim"); }
+    const am = exTema([t.id]);
+    const msg = `Hoje fiz a explicação de ${t.titulo} na Nota20: ${n ? `${ok} de ${n} perguntas certas, ` : ""}${min} minutos.`;
+    EX.msg = msg;
+    app.innerHTML = `<div class="wrap exw ex-9"><div class="ex9"><div class="ex9-n"><b id="ex9-v">${ok}</b><span>de ${n} certas</span></div><div><h1>${n && ok === n ? "Está sabido." : n && ok >= n / 2 ? "Já está quase sabido." : "Já deste o primeiro passo."}</h1><p>${esc(t.titulo)}, em ${min} ${min === 1 ? "minuto" : "minutos"}. ${n > ok ? `${pl(n - ok, "pergunta volta", "perguntas voltam")} amanhã, na tua revisão.` : "Volta a aparecer daqui a uns dias, para não te esqueceres."}</p>
+        <div class="row"><button class="btn btn-soft btn-sm" type="button" data-act="ex-pais">${ic("chat")} Mostrar aos meus pais</button><a class="btn btn-soft btn-sm" href="#t-${t.id}">${ic("book")} Ver o resumo todo</a></div></div></div>
+      ${am && am.t ? (livre ? `<section class="ex9-a"><div><small>Amanhã</small><h2>${esc(am.t.titulo)}</h2><p>${esc(am.pq)}</p></div><button class="btn btn-ouro" type="button" data-act="ex-mais" data-t="${am.t.id}">Fazer já</button></section>`
+      : `<section class="ex9-v"><div class="ex9-c" aria-hidden="true"><i></i><i></i><i>${ic("lock")}</i></div><div><small>A explicação de amanhã</small><h2>${esc(am.t.titulo)}</h2><p>${esc(am.pq)}</p>${exSegue("Quero a de amanhã")}</div></section>`) : ""}</div>`;
+    A.enhance(app);
+    if (nova) { const v = document.getElementById("ex9-v"), [x, y] = A.centerOf(v); A.addXP(40, "explic:" + A.today() + t.id, x, y); if (ok >= n / 2) A.confetti(x, y, 30); if (!REDUCED) { v.textContent = "0"; A.sobe(v, ok, 700); } }
+  }
+  function exFechada() {
+    const x = exTema() || { t: A.topicById("oracoes"), pq: "" }, u = exHist().slice(-1)[0], ut = u && A.topicById(u[1]);
+    app.innerHTML = `<div class="wrap exw ex-9"><section class="ex9-v so"><div class="ex9-c" aria-hidden="true"><i></i><i></i><i>${ic("lock")}</i></div><div><small>A tua próxima explicação</small><h1>${esc(x.t.titulo)}</h1><p>${esc(x.pq)} ${ut ? `Já fizeste a de ${esc(ut.titulo)}, com ${u[2]} de ${u[3]} certas.` : ""}</p>${exSegue("Continuar as explicações")}</div></section>${contaHTML()}</div>`;
+    A.enhance(app); contaLiga();
+  }
+  async function exOutra(b) {
+    const p = EX && EX.P[EX.i], r = document.getElementById("exc-r"); if (!p || p.tipo !== "ponto" || !r || b.disabled) return;
+    if (!A.canUse("explicador")) { A.openPaywall("explicador"); return; }
+    if (A.precisaLoginIA(() => exOutra(document.querySelector('[data-act="ex-outra"]') || b))) return;
+    b.disabled = true; r.innerHTML = `<div class="exc-ia">${lince()}<div><span class="typing"><i></i><i></i><i></i></span></div></div>`; const alvo = $(".exc-ia > div", r);
+    try {
+      const t = await A.AI.conversar([{ role: "user", content: `Tópico: ${EX.t.titulo}. Não percebi esta ideia: «${p.p[0]}. ${p.p[1].replace(/\*/g, "")}». O exemplo era: «${p.p[2].replace(/\*/g, "")}». Explica-me de outra forma, em português europeu, para um aluno do secundário: no máximo 70 palavras, com outro exemplo concreto e sem listas.` }], { onText: ({ text }) => { alvo.innerHTML = A.md(text); } });
+      alvo.innerHTML = A.md(t); A.consume("explicador"); GC.event("explicacao-outra-forma");
+    } catch (e) { alvo.innerHTML = A.erroIA(e, "explicador") || "Agora não consegui. Vê o resumo deste tema ou tenta outra vez."; }
+    b.disabled = false;
+  }
+  /* cartão no Início: a explicação de hoje, à mão */
+  function explicaCartao() {
+    if (EX && EX.fechada) EX = null;
+    const H = exHist(), hoje = H.some((x) => x[0] === A.today()), livre = exLivre(), g = store.get("explic", null), meio = g && g.d === A.today() && g.i > 0 && livre, x = meio ? { t: A.topicById(g.t), pq: "Ficou a meio." } : exTema();
+    if (!x || !x.t) return "";
+    return `<a class="exk rv ${livre ? "" : "bloq"}" href="#explicacao"><span class="exk-c" aria-hidden="true"><i></i><i></i><i>${livre ? lince("mini") : ic("lock")}</i></span><span class="exk-t"><small>${hoje && livre ? "A de hoje já está. Queres mais uma?" : H.length ? "Explicação de hoje" : "A tua primeira explicação"}</small><b>${esc(x.t.titulo)}</b><span>${esc(x.pq)}</span></span><span class="btn btn-ouro btn-sm">${meio ? "Continuar" : livre ? "Começar, 15 min" : "Ver"}</span></a>`;
+  }
+
+  /* ============================================================
+     PEDIR AOS PAIS e contas da página inicial
+     ============================================================ */
+  const comPag = () => !!C.PAYMENT_LINK && !A.unlocked();
+  const paisLink = () => (comPag() ? `<button class="pais-l" type="button" data-act="pedir-pais">São os meus pais que pagam</button>` : "");
+  const paisURL = () => { const p = A.parceiroAtivo(); return `${A.SITE().split("?")[0].split("#")[0]}#pais/${A.CONTA.user.id}${p ? "/" + p.codigo : ""}`; };
+  const paisTxt = () => `Olá! Podes ver isto? É a Nota20, uma app para eu estudar Português. Tem uma explicação de 15 minutos por dia, os exames de 2020 a 2026 resolvidos e corrige as minhas respostas por foto. Custa ${C.PRECO}, uma vez só (não é mensalidade), e dá até ao exame de junho. ${A.G ? `Se não servir, devolvem o dinheiro em ${A.G} dias. ` : ""}Aqui explica tudo e dá para pagar por MB WAY ou cartão. Abre logo na minha conta: ${paisURL()}`;
+  function pedirPais() {
+    GC.event("pais-pedir");
+    if (A.CONTA.on && !A.CONTA.user) { A.openLogin("pais", pedirPais); return; }
+    if (!A.CONTA.user) { location.hash = "#pais"; return; }
+    A.openModal(`<div class="pp"><h3>Manda isto aos teus pais</h3><p class="muted">O link explica o que é e quanto custa. Quando pagarem, abre sozinho na tua conta.</p><pre>${esc(paisTxt())}</pre>
+      <div class="row"><a class="btn btn-ouro" href="https://wa.me/?text=${encodeURIComponent(paisTxt())}" target="_blank" rel="noopener" data-act="pais-wa">${ic("chat")} Enviar por WhatsApp</a><button class="btn btn-soft" type="button" data-act="pais-copiar">Copiar</button></div>
+      <button class="pwn-n" type="button" data-act="modal-close">Agora não</button></div>`);
+  }
+  /* a página que os pais abrem, com o pagamento ligado à conta do filho */
+  function paisPedido() {
+    const [, id, cod] = /^#pais\/([0-9a-f]{8}-[0-9a-f-]{27})(?:\/([A-Z0-9]{3,20}))?$/i.exec(location.hash) || []; if (!id || !C.PAYMENT_LINK) return "";
+    let u; try { u = new URL(C.PAYMENT_LINK); u.searchParams.set("client_reference_id", id + (cod ? "_" + cod.toUpperCase() : "")); if (cod) u.searchParams.set("prefilled_promo_code", cod.toUpperCase()); } catch (e) { return ""; }
+    return `<section class="ppg"><div><h1>O seu filho pediu a&nbsp;Nota20.</h1><p>É uma app para estudar Português no secundário e preparar o exame nacional de junho. Paga uma vez e fica com acesso até ${esc(C.ACESSO_ATE)}.</p>
+        <ul><li>Uma explicação guiada de 15 minutos por dia</li><li>Exames nacionais de 2020 a 2026 resolvidos</li><li>Correção das respostas dele por fotografia</li></ul></div>
+      <div class="ppg-p"><b>${esc(C.PRECO)}</b><span>${cod ? `O código ${esc(cod.toUpperCase())} já vai aplicado e desconta no pagamento.` : "Pagamento único, sem mensalidades."}</span><a class="btn btn-ouro ld-big" href="${esc(u.toString())}" rel="noopener" data-act="pais-pagar">Pagar com MB WAY ou cartão</a><small>${A.G ? `Tem ${A.G} dias para pedir o dinheiro de volta. ` : ""}O acesso abre na conta do seu filho assim que o pagamento é confirmado.</small></div></section>`;
+  }
+  /* quanto custavam explicações até ao exame: contas feitas com os valores de quem está a ver */
+  const semanas = () => Math.max(1, Math.round((A.exameDate - Date.now()) / 6048e5));
+  function contaHTML() {
+    if (!A.exameDate || A.exameDate < Date.now()) return "";
+    return `<section class="ct" id="contas"><div class="ct-t"><h2>Quanto custa ter explicações até ao exame?</h2><p>Faz as contas com os valores da tua zona.</p>
+        <label>Horas por semana <output id="ct-ho">1</output><input type="range" id="ct-h" min="1" max="4" step="1" value="1"></label><label>Preço por hora <output id="ct-po">15 €</output><input type="range" id="ct-p" min="8" max="35" step="1" value="15"></label></div>
+      <div class="ct-r"><div><small>Explicações, ${semanas()} semanas</small><b id="ct-v">0 €</b></div><div class="ct-n"><small>Nota20, até ao exame</small><b>${esc(C.PRECO)}</b></div><p>A app não substitui um bom professor. Serve para todos os outros dias, à hora que quiseres.</p></div></section>`;
+  }
+  function contaLiga() {
+    const h = document.getElementById("ct-h"), p = document.getElementById("ct-p"), v = document.getElementById("ct-v"); if (!h) return;
+    const faz = () => { document.getElementById("ct-ho").textContent = h.value; document.getElementById("ct-po").textContent = p.value + " €"; v.textContent = (h.value * p.value * semanas()).toLocaleString("pt-PT") + " €"; [h, p].forEach((e) => e.style.setProperty("--v", ((e.value - e.min) / (e.max - e.min)) * 100 + "%")); };
+    h.addEventListener("input", faz); p.addEventListener("input", faz); faz();
+  }
+  /* página inicial: uma pergunta para responder já */
+  const PQ = { q: "Em «O João precisa de ajuda», a expressão «de ajuda» desempenha a função de…", o: ["complemento direto", "complemento indireto", "complemento oblíquo", "modificador"], c: 2, e: "O verbo «precisar» pede a preposição «de», e não dá para trocar a expressão por «lhe». É complemento oblíquo." };
+  function perguntaHTML() {
+    return `<div class="pq" id="pq"><p class="pq-q">${PQ.q}</p><div class="pq-o">${PQ.o.map((o, i) => `<button type="button" data-act="pq" data-i="${i}">${o}</button>`).join("")}</div><div class="pq-r" aria-live="polite"></div></div>`;
+  }
+  function perguntaResponde(b) {
+    const box = document.getElementById("pq"), e = +b.dataset.i, ok = e === PQ.c, n = A.saiuEm(GRATIS).length; if (!box || box.dataset.ok) return; box.dataset.ok = "1";
+    $$(".pq-o button", box).forEach((x, i) => { x.disabled = true; x.classList.toggle("certa", i === PQ.c); x.classList.toggle("errada", i === e && !ok); });
+    A.haptic(ok ? "ok" : "erro"); GC.event("landing-pergunta", { certo: ok ? "sim" : "nao" });
+    $(".pq-r", box).innerHTML = `<h3>${ok ? "Certo. No exame, eram 13 pontos." : "No exame, perdias aqui 13 pontos."}</h3><p>${PQ.e} As funções sintáticas saíram em ${n} das ${A.nProvas} provas que analisámos.</p><a class="btn btn-ouro" href="#explicacao">${ok ? "Fazer a explicação grátis deste tema" : "Aprender isto em 15 minutos, grátis"}</a>`;
+    if (ok) { const [x, y] = A.centerOf(b); A.confetti(x, y, 18); }
+  }
+
+  const acts = {
+    "bj-outro": (a) => outroTeste(a.dataset.m),
+    "bj-seguinte": (a) => { const m = a.dataset.m; if (st.sim && st.sim.submitted) { st.sim = null; A.saveSim(); } mesa(m, true); const h = "#testes-prontos/" + m; if (location.hash !== h) location.hash = h; else A.route(); setTimeout(() => baralhar(), 60); },
+    "ev-abrir": (a) => { const id = a.dataset.id; if (id) envAbre(id); },
+    "ev-bloq": (a) => { treme($(".ev-c", a) || a).then(() => A.openPaywall("simulado")); },
+    "ev-n": (a) => envEscolhe(+a.dataset.i),
+    "ex-comeca": () => { if (!EX) return; EX.t0 = Date.now(); EX.i = 1; EX.res = []; exGuarda(); GC.event("explicacao-comecar"); exPinta(1); },
+    "ex-seg": () => { if (!EX) return; EX.i += 1; exGuarda(); exPinta(1); },
+    "ex-escrito": () => { if (!EX) return; EX.esc = true; EX.i += 1; exPinta(1); },
+    "ex-percebi": (a) => { if (!EX || a.disabled) return; a.disabled = true; A.haptic("leve"); const c = document.getElementById("exc"), f = c && c.lastElementChild; const vai = () => { EX.i += 1; exGuarda(); exPinta(EX.P[EX.i].tipo === "ponto" ? 0 : 1); };
+      if (!f || REDUCED) { vai(); return; } c.classList.add("sai"); anima(f, [{ transform: "none", opacity: 1 }, { transform: "translate3d(-118%, -26px, 90px) rotateY(34deg) rotateZ(-13deg)", opacity: 0 }], { duration: 360, easing: "cubic-bezier(.45,0,.8,.4)" }).then(vai); },
+    "ex-outra": (a) => exOutra(a),
+    "ex-ouvir": exLe,
+    "ex-sair": () => { if (EX) exGuarda(); EX = null; A.ouvir(null); location.hash = "#inicio"; },
+    "ex-tema": () => { const x = exTema([EX.t.id].concat(EX.fora || [])); if (!x || !x.t) return; const f = (EX.fora || []).concat(EX.t.id); exMonta(x.t, x.pq); EX.fora = f.slice(-6); exAbre(); anima($(".ex0", app), [{ transform: "rotateY(-14deg) translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, fill: "none" }); },
+    "ex-mais": (a) => { const t = A.topicById(a.dataset.t); if (!t) return; exMonta(t, "Escolheste adiantar a de amanhã."); exPinta(1); },
+    "ex-pais": () => { const t = `${EX ? EX.msg : ""} Faltam ${Math.max(0, Math.ceil((A.exameDate - Date.now()) / 864e5))} dias para o exame.`; GC.event("explicacao-pais"); window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener"); },
+    "pedir-pais": pedirPais,
+    "pais-wa": () => GC.event("pais-whatsapp"),
+    "pais-copiar": (a) => { (navigator.clipboard ? navigator.clipboard.writeText(paisTxt()) : Promise.reject()).then(() => { a.textContent = "Copiado"; GC.event("pais-copiar"); setTimeout(() => { a.textContent = "Copiar"; }, 1800); }).catch(() => { a.textContent = "Seleciona e copia"; }); },
+    "pais-pagar": () => { GC.event("pais-pagar"); A.AOVIVO.checkout(""); },
+    pq: perguntaResponde
+  };
+  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "ev") { e.preventDefault(); e.target.click(); } if (e.key === "Enter" && EX && !e.target.closest("button, a, textarea, input")) { const b = $(".exn [data-act='ex-seg'], .exc-b [data-act='ex-percebi']", app); if (b) b.click(); } });
+
+  return { acts, vistas: { explicacao }, baseDe, histDe, testeDet, outroDaMateria, simuladoIntro, explicaCartao, contaHTML, contaLiga, perguntaHTML, paisLink, paisPedido,
+    menu: () => { const f = document.querySelector('[data-side="foto"]'); if (!f || document.querySelector('[data-side="explicacao"]')) return; const a = f.cloneNode(true); a.setAttribute("href", "#explicacao"); a.dataset.side = "explicacao"; a.removeAttribute("aria-current"); $("svg", a).outerHTML = ic("grad"); a.lastElementChild.textContent = "Explicação de hoje"; f.before(a); },
+    menuMais: () => { const g = document.querySelector(".tbm-g"); if (g) g.insertAdjacentHTML("afterbegin", `<a href="#explicacao" data-act="modal-close"><i>${ic("grad")}</i>Explicação de hoje</a>`); },
+    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); } };
+};

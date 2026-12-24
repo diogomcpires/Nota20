@@ -11,7 +11,9 @@
   const EXAMS = D.exames;
   const SIMS = D.simulados || [D.simulado];
   const PRONTOS = D.testesProntos || [];   /* testes da escola prontos a fazer (Nota20+) */
-  const provaDe = (id) => SIMS.find((x) => x.id === id) || PRONTOS.find((x) => x.id === id) || SIMS[0];
+  const provaDe = (id) => SIMS.find((x) => x.id === id) || (D.testeDe && id && D.testeDe(id)) || PRONTOS.find((x) => x.id === id) || SIMS[0];
+  let EXT = null;   /* extras.js: explicação de hoje, sorteio dos testes, envelope, pedir aos pais */
+  let aoResponder = null;   /* quem está a conduzir a sessão recebe a resposta antes do resto */
 
   /* ---------- estatísticas anónimas (GoatCounter, sem cookies) ---------- */
   const GC = (() => {
@@ -448,9 +450,10 @@
       comprar: "Para a compra ficar guardada na tua conta e funcionar em qualquer dispositivo.",
       guardar: "Guarda o teu progresso e continua no telemóvel ou no computador.",
       avaliar: "Para deixares a tua avaliação. Só alunos com conta podem avaliar.",
-      ia: "Para usares o explicador e a correção com IA. É grátis e não precisa de palavra-passe.",
+      ia: "Para usares o explicador e a correção com IA. Criar conta é grátis.",
       foto: "Para o Lince ler a tua folha e te dar a nota. A primeira é grátis.",
       comprei: "Entra com o email que usaste na compra e o plano Completo abre logo.",
+      pais: "Cria a tua conta primeiro: quando os teus pais pagarem, o plano abre sozinho nela.",
       convidar: "Para teres o teu link de convite e ganhares os prémios quando os teus amigos entrarem.",
       teste: "Cria a tua conta grátis (10 segundos) e os 7 dias do plano Completo ficam logo ativos.",
       convite: "Entra ou cria a tua conta e os 7 dias do plano Completo que o teu amigo te ofereceu ficam logo ativos."
@@ -774,7 +777,7 @@
   function confetti(x, y, n = 16) {
     if (n >= 22) haptic("festa");
     if (REDUCED) return;
-    const colors = ["#2d6bff", "#ffc72c", "#ff6b5b", "#8a5cff", "#14b877", "#ff5fa2"];
+    const colors = ["#2d6bff", "#ffc72c", "#ff6b5b", "#7ea6ff", "#14b877", "#f3cf7a"];
     for (let i = 0; i < n; i++) {
       const c = document.createElement("i");
       c.className = "confetti";
@@ -881,19 +884,20 @@
       embalo: ["Estás em grande!", `Acertaste 3 seguidas. No plano Completo tens ${nExercicios} exercícios, ${REAL.length} exames resolvidos e o Exame Previsto 2027 para continuares neste ritmo.`],
       simulado: ["Os simulados são do plano Completo", "Provas completas com tempo e nota final, como no dia do exame."],
       diag: ["Desbloqueia os teus temas fracos", diagFracosTxt()],
-      cabula: ["A cábula completa é do plano Completo", `Os pontos-chave dos ${TOPICS.length} tópicos numa só página, para imprimir e rever antes do exame.`]
+      cabula: ["A cábula completa é do plano Completo", `Os pontos-chave dos ${TOPICS.length} tópicos numa só página, para imprimir e rever antes do exame.`],
+      explicacao: ["Uma explicação por dia, até ao exame", "15 minutos sobre o que mais te falta. Pagas uma vez, não por hora."]
     }[reason] || ["Desbloqueia o plano Completo", ""];
     const pay = C.PAYMENT_LINK
       ? `<a class="btn btn-primary btn-shine" href="${esc(payHref())}" rel="noopener" data-buy>Comprar</a>`
       : `<a class="btn btn-primary btn-shine" href="#precos" data-act="modal-close">Ver planos</a>`;
     const sug = MODS.find((m) => m.link && !modAtivo(m.id) && m.id === ({ exame: "exames", provaveis: "exames", previsto: "exames", simulado: "exames", correcao: "escrita", topico: pwParte }[reason] || ""));
-    const L3 = { exame: ["8exames", "previsto", "ia"], provaveis: ["previsto", "8exames", "topicos"], previsto: ["previsto", "8exames", "ia"], simulado: ["sims", "8exames", "ia"], correcao: ["ia", "topicos", "8exames"], subir: ["ia", "topicos", "8exames"], explicador: ["ia", "topicos", "8exames"] }[reason] || ["topicos", "8exames", "ia"];
-    const TX = { topicos: `Os ${TOPICS.length} tópicos completos e ${nExercicios} exercícios`, "8exames": `${REAL.length} exames nacionais resolvidos item a item`, previsto: "O Exame Previsto 2027 e todos os temas prováveis", ia: "O Lince a corrigir e a tirar dúvidas todos os dias", sims: `${SIMS.length} simulados com tempo e nota` };
+    const L3 = { exame: ["8exames", "previsto", "ia"], provaveis: ["previsto", "8exames", "topicos"], previsto: ["previsto", "8exames", "ia"], simulado: ["sims", "8exames", "ia"], correcao: ["ia", "topicos", "8exames"], subir: ["ia", "topicos", "8exames"], explicador: ["ia", "topicos", "8exames"], explicacao: ["explic", "topicos", "8exames"] }[reason] || ["explic", "topicos", "8exames", "ia"];
+    const TX = { explic: "Uma explicação guiada de 15 minutos por dia", topicos: `Os ${TOPICS.length} tópicos completos e ${nExercicios} exercícios`, "8exames": `${REAL.length} exames nacionais resolvidos item a item`, previsto: "O Exame Previsto 2027 e todos os temas prováveis", ia: "O Lince a corrigir e a tirar dúvidas todos os dias", sims: `${SIMS.length} simulados com tempo e nota` };
     openModal(`<div class="pwn"><div class="pwn-t"><img src="assets/img/heroi.webp" alt="" width="831" height="934"><h3>${M[0]}</h3><p>${M[1]}</p></div>
       <ul class="pwn-l">${L3.map((k) => `<li>${TX[k]}</li>`).join("")}</ul>
       <div class="pwn-p"><div>${promoOn() && C.PRECO_DEPOIS ? `<small>Preço de lançamento, depois ${esc(C.PRECO_DEPOIS)}</small>` : ""}<b>${esc(C.PRECO)}</b><span>Pagas uma vez e tens tudo até ao exame.</span></div>${saidaHTML()}${parcAvisoHTML()}
         ${testeDisp() ? `<button class="btn btn-ouro ld-big" type="button" data-act="teste">Experimentar 7 dias grátis</button><a class="pwn-s" href="${esc(payHref())}" rel="noopener" data-buy>Comprar já por ${esc(C.PRECO)}</a>` : pay.replace("btn-primary btn-shine", "btn-ouro ld-big").replace(">Comprar<", ">Desbloquear tudo<")}
-        <p>${G ? `Garantia de ${G} dias: se não for para ti, devolvemos o dinheiro. ` : ""}MB WAY ou cartão.</p></div>
+        ${EXT.paisLink()}<p>${G ? `Garantia de ${G} dias: se não for para ti, devolvemos o dinheiro. ` : ""}MB WAY ou cartão.</p></div>
       ${C.PAYMENT_LINK_MES || sug ? `<div class="pwn-o"><p>Preferes pagar menos agora?</p>${C.PAYMENT_LINK_MES ? `<a href="${esc(payHref(C.PAYMENT_LINK_MES))}" rel="noopener" data-buy data-mes><b>Tudo, mês a mês</b><span>${esc(C.PRECO_MES || "6,99 €")}/mês</span></a>` : ""}${sug ? `<a class="pw-pt-o" href="${esc(payHref(sug.link, true))}" rel="noopener" data-buy data-mod="${sug.id}"><b>Só ${esc(sug.nome)}</b><span>${esc(sug.preco)}/mês</span></a>` : ""}</div>` : ""}
       <p class="small buy-terms">Ao comprar, aceitas os <a href="#termos" data-act="modal-close">Termos e condições</a>.</p>
       <button class="pwn-n" type="button" data-act="modal-close">Agora não</button></div>`);
@@ -1269,6 +1273,7 @@
   }
 
   function afterAnswer(key, ok) {
+    if (aoResponder && aoResponder(key, ok)) return;
     if (QZ && key === qzKey()) { qzAnswered(key, ok); return; }
     srsUpdate(key, ok);
     if (Object.keys(st.res).length >= 20) pedirAvaliacao();
@@ -1537,7 +1542,7 @@
      ============================================================ */
   let currentView = "inicio";
   let timerInt = null;
-  const TAB_DE = { inicio: "inicio", precos: "inicio", estudar: "estudar", cabula: "estudar", treino: "treinar", foto: "treinar", exercicios: "treinar", desafio: "treinar", revisao: "treinar", erros: "treinar", diagnostico: "treinar", exames: "exames", simulado: "exames", provaveis: "exames" };
+  const TAB_DE = { inicio: "inicio", precos: "inicio", estudar: "estudar", explicacao: "estudar", cabula: "estudar", treino: "treinar", foto: "treinar", exercicios: "treinar", desafio: "treinar", revisao: "treinar", erros: "treinar", diagnostico: "treinar", exames: "exames", simulado: "exames", provaveis: "exames" };
   function tabSet(v) { const k = TAB_DE[v] || "mais"; $$(".tabbar [data-tab]").forEach((a) => { if (a.dataset.tab === k) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
   function setNav(v) { $$("[data-nav]").forEach((a) => { if (a.dataset.nav === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
 
@@ -1605,11 +1610,13 @@
     if (["precos", "avaliacoes", "faq", "como-funciona", "comecar", "previsao"].includes(h)) { view = "inicio"; scrollTo = h; }
     if (view.includes("/")) { anchor = view.slice(view.indexOf("/") + 1); view = view.slice(0, view.indexOf("/")); }
     currentView = (view.startsWith("t-") || view.startsWith("m-")) ? "estudar" : view.startsWith("e-") ? "exames" : view;
-    const navOf = { testes: "plano", "testes-prontos": "plano", treino: "estudar", erros: "estudar", cabula: "estudar", simulado: "exames", desafio: "estudar", revisao: "estudar" };
+    if (currentView !== "explicacao") EXT.largar();
+    const navOf = { testes: "plano", "testes-prontos": "plano", explicacao: "estudar", treino: "estudar", erros: "estudar", cabula: "estudar", simulado: "exames", desafio: "estudar", revisao: "estudar" };
     ttsStop();
     if (QZ && currentView !== QZ.kind) QZ = null;
     if (h === "precos") saidaVer();
     setNav(h === "precos" ? "precos" : (navOf[currentView] || currentView));
+    EXT.menu();
     sideSet(h === "precos" ? "precos" : currentView);
     tabSet(h === "precos" ? "precos" : currentView);
     fabSet(currentView);
@@ -1617,7 +1624,7 @@
     else if (view.startsWith("t-")) renderTopic(view.slice(2));
     else if (view.startsWith("e-")) renderExam(view.slice(2));
     if (/^[tme]-/.test(view)) { const h1 = app.querySelector("h1"); store.set("ultimo", { h: "#" + view, tit: h1 ? h1.textContent.trim().slice(0, 80) : "" }); }
-    else ({ inicio: renderHome, foto: renderFoto, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, "testes-prontos": renderSim, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
+    else ({ inicio: renderHome, foto: renderFoto, estudar: renderStudy, exercicios: renderExercicios, testes: renderTestes, "testes-prontos": renderSim, explicacao: EXT.vistas.explicacao, ranking: renderRanking, exames: renderExams, provaveis: renderProvaveis, simulado: renderSim, duvidas: renderTutor, plano: renderPlano, treino: renderTreino, erros: renderErros, cabula: renderCabula, pais: renderPais, pausa: renderPausa, termos: renderTermos, conta: renderConta, desafio: renderDesafio, diagnostico: renderDiagnostico, media: renderMedia, revisao: renderRevisao, parcerias: renderParcerias, "parcerias-admin": renderParcAdmin }[view] || renderHome)();
     {
       const UP = { plano: "plano", provaveis: "provaveis", exames: "exames", media: "media", conta: "conta" }[view];
       const w = UP && !unlocked() ? app.querySelector(".wrap") : null;
@@ -1673,9 +1680,9 @@
     const cta = (cls = "") => t7 ? `<button class="btn btn-ouro ${cls}" type="button" data-act="teste">Começar grátis</button>` : `<a class="btn btn-ouro ${cls}" href="#estudar">Começar grátis</a>`;
     const nota = t7 ? "7 dias com tudo aberto, sem cartão. Depois ficas com a versão grátis." : "Sem cartão. Só precisas do teu email.";
     const INC = [
-      ["Para os testes da escola", [["Resumos de todas as obras", `${TOPICS.length} tópicos, do 10.º ao 12.º ano`, "#estudar"], ["Exercícios com resolução", `${nExercicios} para treinar`, "#exercicios"], ["Plano para o teste", "Escolhes a matéria e a data", "#testes"], ["Testes prontos", C.PLUS_LINK ? "Com nota e correção, no Nota20+" : "Em breve, no Nota20+", "#testes-prontos"]]],
+      ["Para os testes da escola", [["Resumos de todas as obras", `${TOPICS.length} tópicos, do 10.º ao 12.º ano`, "#estudar"], ["Exercícios com resolução", `${nExercicios} para treinar`, "#exercicios"], ["Plano para o teste", "Escolhes a matéria e a data", "#testes"], ["Testes prontos", C.PLUS_LINK ? "Um diferente de cada vez, no Nota20+" : "Em breve, no Nota20+", "#testes-prontos"]]],
       ["Para o exame nacional", [["Exames resolvidos", `${REAL.length} provas, item a item`, "#exames"], ["Exames por tema", "Perguntas e PDF grátis, sem conta", "exames-por-tema/"], ["Temas mais prováveis de 2027", `Análise de ${H.provas.length} provas`, "#provaveis"], ["Simulado com tempo", "Com nota estimada no fim", "#simulado"]]],
-      ["Quando tens uma dúvida", [["Lince, o explicador com IA", "Responde na hora", "#duvidas"], ["Correção de textos", "Nota e o que mudar para subir", "#foto"], ["Em que curso entravas", "Com a média que tens hoje", "#media"]]]
+      ["Quando tens uma dúvida", [["Explicação de hoje", "15 minutos, a primeira é grátis", "#explicacao"], ["Lince, o explicador com IA", "Responde na hora", "#duvidas"], ["Correção de textos", "Nota e o que mudar para subir", "#foto"], ["Em que curso entravas", "Com a média que tens hoje", "#media"]]]
     ];
     app.innerHTML = `<div class="ld">
     <section class="ld-top"><div class="wrap ld-g">
@@ -1695,7 +1702,8 @@
           <p>Nós analisámos ${H.provas.length} provas, de 2020 a 2026, e resolvemos ${REAL.reduce((a, e) => a + e.grupos.reduce((b, g) => b + g.partes.reduce((c, p) => c + p.itens.length, 0), 0), 0)} perguntas uma a uma. Sabes o que mais sai e o que dá pontos em cada resposta.</p>
           <dl class="lp-g">${provasSaiu().map(([n, a]) => `<div><dt>${n}</dt><dd><span aria-hidden="true">${a.map((x) => `<i class="${x ? "s" : ""}"></i>`).join("")}</span>${a.filter(Boolean).length} em ${a.length} provas</dd></div>`).join("")}</dl>
           <div class="ld-b"><a class="btn btn-ouro ld-big" href="exames-por-tema/">Ver perguntas de exame</a><a class="ld-lk" href="#provaveis">O que mais sai</a></div></div>
-      </div></section>
+      </div>
+      <div class="wrap pq-w"><h2>Acertavas nesta?</h2>${EXT.perguntaHTML()}</div></section>
 
     <section class="ld-s" id="como-funciona"><div class="wrap">
         <h2>Três passos, sempre pela mesma ordem</h2>
@@ -1703,9 +1711,9 @@
           <article class="ld-p"><h3><i>1</i>Descobre o que te falta</h3><p>Um teste de 2 minutos mostra os temas em que perdes mais pontos.</p>
             <div class="ld-m" aria-hidden="true">${[["Fernando Pessoa", 80], ["Funções sintáticas", 35], ["Texto de opinião", 60], ["Os Maias", 25]].map(([n, v]) => `<div class="ld-br ${v < 50 ? "f" : ""}"><span>${n}</span><i><u style="width:${v}%"></u></i></div>`).join("")}<small>Exemplo de resultado</small></div>
             <a class="ld-lk" href="#diagnostico">Fazer o diagnóstico</a></article>
-          <article class="ld-p"><h3><i>2</i>Estuda só o que interessa</h3><p>A app faz-te um plano dia a dia, a começar pelo que te dá mais pontos.</p>
-            <div class="ld-m" aria-hidden="true">${[["Seg", "Resumo de Os Maias", "20 min", 1], ["Ter", "Exercícios de funções sintáticas", "15 min", 0], ["Qua", "Pergunta de exame resolvida", "25 min", 0]].map(([d, n, m, ok]) => `<div class="ld-dia ${ok ? "ok" : ""}"><b>${d}</b><span>${n}</span><small>${m}</small></div>`).join("")}<small>Exemplo de plano</small></div>
-            <a class="ld-lk" href="#plano">Criar o meu plano</a></article>
+          <article class="ld-p ld-pe"><h3><i>2</i>Faz a explicação do dia</h3><p>15 minutos com o Lince, sobre o tema que te dá mais pontos. A primeira é grátis e não precisas de conta.</p>
+            <div class="ld-ex" aria-hidden="true"><i></i><i></i><div><small>1 de 4</small><b>Complemento direto: pergunta «o quê?» ou troca por o, a, os, as.</b><span>Percebi</span></div></div>
+            <a class="ld-lk" href="#explicacao">Fazer a primeira explicação</a></article>
         </div>
         <article class="ld-p3"><div><h3><i>3</i>Confirma que subiste</h3><p>Responde no caderno, como no exame, e tira foto. O Lince dá-te uma nota estimada e as mudanças que valem mais pontos. Serve para literatura, gramática, leitura e escrita.</p>
             <a class="btn btn-ouro" href="${FOTO_ON ? "#foto" : "#t-texto-opiniao/exercicios"}">${ic("camera")} Corrigir a minha folha</a><p class="ld-n">A primeira correção é grátis.</p></div>
@@ -1718,6 +1726,7 @@
     <section class="ld-s ld-q vsara-sec" id="video-aluna"><div class="wrap"><h2>Vê a app a ser usada</h2><p class="ld-sub">Vídeos de alunos parceiros da Nota20.</p>${videosHTML()}</div></section>
     <section class="ld-s" id="avaliacoes" hidden><div class="wrap"><h2>O que dizem os alunos</h2><div id="reviews-slot">${reviewsHTML()}</div></div></section>
 
+    <section class="ld-s"><div class="wrap">${EXT.contaHTML()}</div></section>
     <section class="section ld-pr" id="precos" data-pl="${planoAtual()}">${precosHTML()}</section>
 
     <section class="ld-s" id="faq"><div class="wrap ld-faq"><h2>Perguntas frequentes</h2>
@@ -1727,7 +1736,7 @@
 
     <section class="ld-fim"><div class="wrap">${lince()}<h2>Começa pelo que te falta.</h2>${cta("ld-big")}<p class="ld-n">${nota}</p></div></section>
     <div class="ld-fixo">${cta()}</div></div>`;
-    vsaraLoop(); folhaLiga();
+    vsaraLoop(); folhaLiga(); EXT.contaLiga();
     const fx = $(".ld-fixo", app), t0 = $(".ld-top .ld-b", app), pr = $("#precos", app), fm = $(".ld-fim", app);
     if ("IntersectionObserver" in window) { const v = new Map(), o = new IntersectionObserver((es) => { es.forEach((e) => v.set(e.target, e.isIntersecting)); fx.classList.toggle("on", ![...v.values()].some(Boolean)); }); [t0, pr, fm].forEach((e) => o.observe(e)); }
   }
@@ -1761,7 +1770,7 @@
           <p class="hv-g1">A primeira correção é grátis, só com o teu email.</p>${madeBy("hv-made")}</div>
         ${folhaHTML()}
       </div></section>
-    <section class="section hm-sec"><div class="wrap"><ol class="hv-p">
+    <section class="section hm-sec"><div class="wrap">${EXT.explicaCartao()}<ol class="hv-p">
         <li><b>Respondes no caderno</b><span>A perguntas nossas ou às do teu professor.</span></li>
         <li><b>Tiras foto</b><span>O Lince passa a tua letra a texto e tu confirmas.</span></li>
         <li><b>Vês a nota</b><span>E o que está mal, com a explicação.</span></li>
@@ -1777,6 +1786,7 @@
               <div><span class="ic bg-coral">${icFill("flame")}</span><b>${sk} ${sk === 1 ? "dia" : "dias"}</b><small>seguidos</small></div>
             </div>
           </div>
+          ${EXT.explicaCartao()}
           ${folhaCartao()}
           ${hojeHTML(fd)}
           ${ult && ult.h ? `<a class="hm-cont rv" href="${esc(ult.h)}"><span class="ic bg-blue">${ic("arrow")}</span><span><small>Continua onde paraste</small><b>${esc(ult.tit || "O teu último tema")}</b></span><span class="btn btn-primary btn-sm">Continuar</span></a>` : ""}`}
@@ -3812,6 +3822,7 @@
   function renderPais() {
     const msg = `Olá! Encontrei uma app para preparar o exame nacional de Português, com um plano de estudo dia a dia, exames resolvidos e simulados. Experimenta: ${SITE()}`;
     app.innerHTML = `<div class="wrap pais" style="padding-bottom:60px">
+      ${EXT.paisPedido()}
       <section class="pais-hero rv">
         <span class="eyebrow">${ic("shield", 'width="18" height="18"')} Para pais e encarregados de educação</span>
         <h1>O exame de Português é o único que <span class="hl-y">todos os alunos</span> fazem.</h1>
@@ -3834,7 +3845,7 @@
              ["bg-mint", "check", `${nExercicios} exercícios com resolução`, "Corrigidos na hora, com a explicação de cada resposta."],
              ["bg-coral", "file", `${REAL.length} exames nacionais resolvidos`, "De 2020 a 2026, item a item, ligados à matéria que é preciso rever."],
              ["bg-yellow", "timer", `${SIMS.length} simulados com tempo`, "Provas completas de 120 minutos, com nota final como no dia do exame."],
-             ["bg-violet", "target", "Os erros num só sítio", "Tudo o que errou fica guardado para voltar a treinar até acertar."],
+             ["bg-mint", "grad", "Uma explicação guiada por dia", "15 minutos sobre o que mais lhe falta: percebe a ideia, treina e escreve uma resposta."],
              ["bg-pink", "chat", "Explicador a qualquer hora", "Para as dúvidas que surgem à noite, antes de um teste."]]
             .map(([c, i, t, d]) => `<div class="card feat rv"><div class="tile ${c}">${ic(i)}</div><h3>${t}</h3><p class="muted" style="font-weight:600">${d}</p></div>`).join("")}
         </div>
@@ -3921,13 +3932,14 @@
 
   /* ---------- Testes prontos (Nota20+) ----------
      Testes originais da Nota20 no formato dos testes da escola. Quem não tem Nota20+ vê a folha, a primeira pergunta e o que falta. */
+  const pluralN = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const prontosAno = () => st.prontoAno || store.get("testeAno", "12.º");
   function prontosBanner(ano) {
     const l = PRONTOS.filter((x) => x.ano === ano); if (!l.length) return "";
     const T = store.get("teste", null), dias = T ? Math.round((new Date(T.data + "T00:00:00") - new Date(dkey(new Date()) + "T00:00:00")) / 864e5) : -1;
     const q = dias >= 0 ? PRONTOS.find((x) => x.ano === T.ano && (T.tops || []).includes(x.grupos[0].partes[0].itens[0].topico)) : null;
     if (q) return `<a class="tp-ban meu rv" href="#testes-prontos/${q.id}"><img src="assets/img/testes/${q.img}.webp" alt="" width="84" height="84"><span><b>${dias === 0 ? "O teu teste é hoje." : dias === 1 ? "O teu teste é amanhã." : `Faltam ${dias} dias para o teu teste.`} Faz este primeiro.</b><small>Um teste de ${esc(q.titulo)}, com nota e correção.</small></span><span class="btn btn-ouro btn-sm">Abrir o teste</span></a>`;
-    return `<a class="tp-ban rv" href="#testes-prontos"><span class="tp-mini" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Treina com um teste antes do teste</b><small>${esc(l.map((x) => x.titulo).join(" e "))}: 90 minutos, com nota e correção.</small></span><span class="btn btn-ouro btn-sm">Ver testes</span></a>`;
+    return `<a class="tp-ban rv" href="#testes-prontos"><span class="tp-mini" aria-hidden="true"><i></i><i></i><i></i></span><span><b>Treina com um teste antes do teste</b><small>${pluralN(l.length, "matéria", "matérias")} do ${esc(ano)} ano. Sai um teste diferente de cada vez, com nota e correção.</small></span><span class="btn btn-ouro btn-sm">Ver testes</span></a>`;
   }
   const folhaCab = (t) => `<div class="tp-cab"><div><b>Teste de Português</b><span>${esc(t.ano)} ano</span></div><p><span>Nome</span><i></i><span>N.º</span><i class="c"></i></p><p><span>Data</span><i class="c"></i><span>Classificação</span><i></i></p></div>`;
   /* quem já pagou o Completo não paga o Nota20+ por inteiro: fala connosco */
@@ -3939,13 +3951,13 @@
     return `<a class="btn btn-ouro" href="${esc(payHref(C.PLUS_LINK))}" rel="noopener" data-buy data-plus>${txt || "Ter o Nota20+"} por ${esc(C.PLUS_PRECO)}</a><p class="tp-pag">Pagamento único, até ${esc(C.ACESSO_ATE)}.${C.PLUS_DEPOIS ? ` Em fevereiro passa para ${esc(C.PLUS_DEPOIS)}.` : ""}</p>`;
   }
   function plusCaixa(q) {
-    return `<div class="tp-plus"><h2>${q ? "Faz o teste todo com o Nota20+" : "Os testes prontos são do Nota20+"}</h2><ul><li>${PRONTOS.length} testes, do 10.º ao 12.º ano</li><li>O Lince corrige o que escreves e dá-te a nota</li><li>10 folhas corrigidas por foto, por dia</li><li>Tudo o que há no plano Completo</li></ul>${plusBotao() || `<p class="tp-breve"><b>O Nota20+ está quase a chegar.</b> Até lá, prepara o teste com os resumos e os exercícios.</p><a class="btn btn-ouro" href="#testes">Preparar o meu teste</a>`}</div>`;
+    return `<div class="tp-plus"><h2>${q ? "Faz o teste todo com o Nota20+" : "Os testes prontos são do Nota20+"}</h2><ul><li>${PRONTOS.length} matérias, do 10.º ao 12.º ano</li><li>Um teste diferente de cada vez, entre ${D.testesConta.textos} textos</li><li>O Lince corrige o que escreves e dá-te a nota</li><li>10 folhas corrigidas por foto, por dia</li><li>Tudo o que há no plano Completo</li></ul>${plusBotao() || `<p class="tp-breve"><b>O Nota20+ está quase a chegar.</b> Até lá, prepara o teste com os resumos e os exercícios.</p><a class="btn btn-ouro" href="#testes">Preparar o meu teste</a>`}</div>`;
   }
   /* cartão do Nota20+ na página de preços */
   function plusPlano() {
     if (!C.PLUS_LINK) return "";
     return `<section class="px" id="nota20-plus"><div class="px-t"><h3>Nota20<b>+</b></h3><p>Tudo o que há no Completo. E mais.</p>
-        <ul><li><b>Testes prontos</b> do 10.º ao 12.º, com nota e correção</li><li><b>10 folhas por foto, por dia</b>, corrigidas pelo Lince</li><li><b>A prova inteira corrigida</b> de uma vez, em todos os simulados</li></ul></div>
+        <ul><li><b>Testes prontos</b> de ${PRONTOS.length} matérias, sempre um diferente, com nota</li><li><b>10 folhas por foto, por dia</b>, corrigidas pelo Lince</li><li><b>A prova inteira corrigida</b> de uma vez, em todos os simulados</li></ul></div>
       <div class="px-p">${temPlus() ? `<span class="plan-teu">${ic("check")} O teu plano</span><a class="btn btn-ouro" href="#testes-prontos">Abrir os testes</a>` : `<div class="px-v">${esc(jaCompleto() && C.PLUS_SUBIR_LINK ? C.PLUS_SUBIR : C.PLUS_PRECO)}</div>${plusBotao("Comprar")}<a class="px-l" href="#testes-prontos">Espreitar os testes</a>`}</div></section>`;
   }
   /* página de venda por baixo dos cadernos: o que ganha, o preço e uma ação */
@@ -3969,8 +3981,8 @@
   }
   function estanteVai(i) {
     st.prontoI = Math.max(0, Math.min(PRONTOS.length - 1, i)); estante = st.prontoI; estantePinta(estante);
-    const t = PRONTOS[st.prontoI], tx = document.getElementById("tc-t"), h = st.simHist[t.id];
-    if (tx) tx.innerHTML = `<b>${esc(t.titulo)}</b><span>${esc(t.temas.slice(1).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="pronto-abrir">${temPlus() && simMeio(t.id) ? "Continuar o teste" : h ? "Abrir outra vez" : "Abrir o teste"}</button>`;
+    const t = PRONTOS[st.prontoI], tx = document.getElementById("tc-t"), tx2 = D.testeTextos(t.id, EXT.histDe(t.id).map((x) => [x.id, x.at])), feitosN = tx2.filter((x) => x.saiu).length;
+    if (tx) tx.innerHTML = `<b>${esc(t.titulo)}</b><span>${feitosN ? `Já fizeste ${feitosN} de ${tx2.length} textos` : `${tx2.length} textos, sai um à sorte`}</span><button type="button" class="btn btn-ouro ld-big" data-act="pronto-abrir">${temPlus() ? "Tirar um teste" : "Ver a matéria"}</button>`;
     $$('.tc-h [data-act="pronto-ano"]').forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === t.ano));
     $$(".tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? st.prontoI === 0 : st.prontoI === PRONTOS.length - 1; });
   }
@@ -4003,26 +4015,14 @@
     return `<section class="tu" id="tu"><h2>Experimenta uma pergunta deste teste</h2><p>${it.enunciado}</p><div class="tu-o">${it.opcoes.map((o, i) => `<button type="button" data-act="pronto-prova" data-i="${i}">${o}</button>`).join("")}</div><div class="tu-r" aria-live="polite" data-n="${n}"></div></section>`;
   }
   function renderProntos() {
-    const id = (/^#testes-prontos\/([\w-]+)$/.exec(location.hash) || [])[1], t = id && PRONTOS.find((x) => x.id === id);
-    /* o teste a decorrer ou acabado só aparece na página dele; as outras ficam livres para escolher */
-    if (st.sim && SIM.pronto && temPlus() && (st.sim.submitted ? id === SIM.id : !t || id === SIM.id)) return st.sim.submitted ? renderSimResults() : renderSimRunning();
-    if (t) {
-      const A = t.grupos[0].partes[0], n = t.grupos.reduce((s, g) => s + g.partes.reduce((a, p) => a + p.itens.length, 0), 0), plus = temPlus(), h = st.simHist[t.id];
-      app.innerHTML = `<div class="wrap tp" style="padding-bottom:60px"><a class="tp-volta" href="#testes-prontos">Todos os testes</a>
-        <div class="tp-det"><div class="tp-info"><h1>${esc(t.titulo)}</h1><p>${esc(t.descricao)}</p>
-          <dl><div><dt>Tempo</dt><dd>${t.duracao} min</dd></div><div><dt>Perguntas</dt><dd>${n}</dd></div><div><dt>Total</dt><dd>200 pontos</dd></div></dl>
-          ${plus && simMeio(t.id) ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-voltar" data-id="${t.id}">Continuar o teste</button><p class="small muted">Ficou a meio, com ${simTempoMeio(t.id)} minutos por usar. <button type="button" class="linklike" data-act="sim-start" data-id="${t.id}">Começar do zero</button></p>`
-          : plus ? `<button class="btn btn-ouro ld-big" type="button" data-act="sim-start" data-id="${t.id}">${h ? "Fazer outra vez" : "Começar o teste"}</button>${h ? `<p class="small muted">Última nota: ${v1(h.total / 10)} valores</p>` : ""}` : plusCaixa(true)}</div>
-        <article class="tp-folha">${folhaCab(t)}<h2>${esc(t.grupos[0].nome)}</h2><div class="tp-txt">${A.texto}</div>
-          <div class="tp-q"><b>1.</b><p>${A.itens[0].enunciado}</p><span>${A.itens[0].cotacao}</span></div>
-          <div class="tp-resto" aria-hidden="true">${[2, 3, 4, 5].map((k) => `<div class="tp-q"><b>${k}.</b><p><i style="width:${96 - k * 3}%"></i><i style="width:${48 + k * 6}%"></i></p><span>20</span></div>`).join("")}</div>
-          <p class="tp-mais">${plus ? "Mais" : `${ic("lock", 'width="16" height="16"')} Mais`} ${n - 1} perguntas no teste completo</p></article></div>${plus ? "" : provaUma(t)}</div>`;
-      return;
-    }
+    const id = (/^#testes-prontos\/([\w-]+)$/.exec(location.hash) || [])[1], mat = EXT.baseDe(id), t = id && PRONTOS.find((x) => x.id === mat), ma = EXT.baseDe(SIM.id);
+    /* o teste a decorrer ou acabado só aparece na página da matéria dele; as outras ficam livres para escolher */
+    if (st.sim && SIM.pronto && temPlus() && (st.sim.submitted ? mat === ma : !t || mat === ma)) return st.sim.submitted ? renderSimResults() : renderSimRunning();
+    if (t) return EXT.testeDet(t);
     app.innerHTML = `<div class="tc"><div class="wrap">
-      <div class="tc-h"><h1>Um teste antes do teste.</h1><p>As perguntas são do tipo das que saem nos testes da escola. Escolhe a matéria e abre.</p>
+      <div class="tc-h"><h1>Um teste antes do teste.</h1><p>Escolhes a matéria e sai-te um teste à sorte. Fazes outro, sai outro diferente.</p>
         <div class="tst-anos" role="group" aria-label="Ano">${["10.º", "11.º", "12.º"].map((a) => `<button type="button" data-act="pronto-ano" data-v="${a}">${a} ano</button>`).join("")}</div></div>
-      <div class="tc-p" id="tc-p" role="group" aria-roledescription="carrossel" aria-label="Testes prontos" tabindex="0">${PRONTOS.map((t, i) => { const h = st.simHist[t.id]; return `<button type="button" class="tc-i" data-act="pronto-ver" data-i="${i}" style="--c:${t.cor}" aria-label="${esc(t.titulo)}, ${esc(t.ano)} ano">
+      <div class="tc-p" id="tc-p" role="group" aria-roledescription="carrossel" aria-label="Testes prontos" tabindex="0">${PRONTOS.map((t, i) => { const h = EXT.histDe(t.id)[0]; return `<button type="button" class="tc-i" data-act="pronto-ver" data-i="${i}" style="--c:${t.cor}" aria-label="${esc(t.titulo)}, ${esc(t.ano)} ano">
           <span class="tc-l"><span class="tc-f"><b>Teste de Português</b><em>${esc(t.titulo)}</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="tc-c"><span class="tc-cf"><small>${esc(t.ano)} ano</small><strong>${esc(t.titulo)}</strong>${h ? `<u>${v1(h.total / 10)}</u>` : ""}</span><span class="tc-cv"></span></span></span>
           <img class="tc-o" src="assets/img/testes/${t.img}.webp" alt="" width="280" height="280" draggable="false"></button>`; }).join("")}</div>
       <div class="tc-b"><button type="button" class="tc-s" data-act="pronto-mv" data-v="-1" aria-label="Teste anterior">${ic("arrow")}</button><div class="tc-t" aria-live="polite" id="tc-t"></div><button type="button" class="tc-s" data-act="pronto-mv" data-v="1" aria-label="Teste seguinte">${ic("arrow")}</button></div>
@@ -4071,31 +4071,19 @@
   function renderSim() {
     if (currentView === "testes-prontos") return renderProntos();
     if (pronto()) return temMod("exames") ? renderSimIntro() : (st.sim = null, renderSim());
-    if (!temMod("exames")) {
-      app.innerHTML = `<div class="wrap" style="padding-bottom:60px"><div class="page-head"><span class="eyebrow">${ic("timer", 'width="18" height="18"')} Simulados</span><h1>${SIMS.length} simulados com tempo</h1><p>Provas originais no formato oficial: 120 minutos, 200 pontos e a regra dos 3 melhores opcionais.</p></div>
-        <div class="grid grid-3" style="margin-bottom:22px">${SIMS.map((sm) => `<div class="card sim-card locked"><span class="lock">${ic("lock", 'width="18" height="18"')}</span><span class="eyebrow">Formato oficial</span><h3>${esc(sm.titulo)}</h3><p class="small muted" style="font-weight:600;margin:0">${esc(sm.descricao)}</p></div>`).join("")}</div>
-        <div class="cta-band"><div><h2>Os simulados fazem parte do plano Completo</h2><p>Prova completa cronometrada, com nota automática nos itens de escolha e correção das respostas abertas.</p><div class="row" style="margin-top:18px"><a class="btn btn-yellow" href="#precos">Ver plano Completo · ${esc(C.PRECO)}</a>${G ? `<span style="font-weight:800;opacity:.92">${ic("shield", 'width="18" height="18" style="vertical-align:-3px"')} Garantia de ${G} dias</span>` : ""}</div></div>${lince()}</div></div>`;
-      return;
-    }
+    if (!temMod("exames")) return EXT.simuladoIntro(SIMS);
     if (!st.sim) return renderSimIntro();
     if (st.sim.submitted) return renderSimResults();
     renderSimRunning();
   }
-  function renderSimIntro() {
-    app.innerHTML = `<div class="wrap" style="padding-bottom:60px">
-      <div class="page-head"><span class="eyebrow">${ic("timer", 'width="18" height="18"')} Simulados</span><h1>Escolhe um simulado</h1><p>Provas originais no formato oficial, com tempo, nota final e correção. Faz um por semana nas últimas semanas.</p></div>
-      <div class="grid grid-3">${SIMS.map((sm) => { const h = st.simHist[sm.id]; return `<div class="card sim-card rv"><span class="eyebrow">${h ? `Feito · ${v1(h.total / 10)} valores` : "Por fazer"}</span><h3>${esc(sm.titulo)}</h3><p class="small muted" style="font-weight:600;margin:0">${esc(sm.descricao)}</p>${simMeio(sm.id) ? `<button class="btn btn-primary btn-sm" type="button" data-act="sim-voltar" data-id="${sm.id}">${ic("timer")} Continuar</button><p class="small muted" style="margin:0">Ficou a meio, com ${simTempoMeio(sm.id)} minutos por usar. <button type="button" class="linklike" data-act="sim-start" data-id="${sm.id}">Começar do zero</button></p>` : `<button class="btn ${h ? "btn-ghost" : "btn-primary"} btn-sm" type="button" data-act="sim-start" data-id="${sm.id}">${ic("timer")} ${h ? "Repetir" : "Começar"}</button>`}</div>`; }).join("")}</div>
-      <div class="card rv mt">
-        <h3 style="margin-bottom:14px">Como funciona</h3>
-        <ul class="rules">
-          <li><span class="n">1</span><span>Tens <b>120 minutos</b> e mais <b>30 de tolerância</b>, como no exame.</span></li>
-          <li><span class="n">2</span><span>Os itens de escolha só são corrigidos quando entregares.</span></li>
-          <li><span class="n">3</span><span>Nas respostas abertas podes escrever na app${FOTO_ON ? " ou no papel e fotografar" : ""}. No fim, <b>o Lince corrige a prova</b> e dá a nota estimada em 200.</span></li>
-          <li><span class="n">4</span><span>Nota final com a regra oficial: 10 obrigatórios + os 3 melhores de 5 opcionais.</span></li>
-          <li><span class="n">5</span><span>Ao entregar ganhas <b>+50 XP</b>.</span></li>
-        </ul>
-      </div>
-    </div>`;
+  /* a página dos simulados é o envelope do exame (extras.js) */
+  const renderSimIntro = () => EXT.simuladoIntro(SIMS);
+  /* começa uma prova; outra que esteja a meio guarda-se sozinha e continua mais tarde */
+  function simStart(id) {
+    if (st.sim && !st.sim.submitted && st.sim.id !== id) { const tit = SIM.titulo; if (simPausar()) toast(`<span class="tl">${lince()}</span><div><b>«${esc(tit)}» ficou guardado</b><span>Continuas quando quiseres, com o mesmo tempo.</span></div>`, 5000); }
+    clearInterval(timerInt); SIM = provaDe(id); if (SIM.pronto && !temPlus()) return;
+    const P = simGuardadas(); if (P[SIM.id]) { delete P[SIM.id]; store.set("simPausa", P); }
+    st.sim = { id: SIM.id, startedAt: Date.now(), submitted: false, answers: {}, scores: {} }; saveSim(); renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" });
   }
   function fmt(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -4171,7 +4159,7 @@
         <div><span class="eyebrow">${icFill("trophy")} Resultado do ${SIM.pronto ? "teste" : "simulado"}</span><h2 style="margin:6px 0 8px" id="sim-grade">${(tot.total / 10).toFixed(1).replace(".", ",")} valores</h2>
           <p class="muted" id="sim-detail" style="font-weight:700">${simDet(tot)}</p>
           <p style="font-weight:600" id="sim-nota">${simNotaTxt()}</p>
-          <div class="row"><button class="btn btn-ghost btn-sm" type="button" data-act="sim-reset">Repetir</button><button class="btn btn-soft btn-sm" type="button" data-act="sim-other">Escolher outro</button></div></div>
+          <div class="row"><button class="btn btn-ghost btn-sm" type="button" data-act="sim-reset">Repetir</button>${SIM.pronto ? `<button class="btn btn-soft btn-sm" type="button" data-act="bj-seguinte" data-m="${EXT.baseDe(SIM.id)}">Sortear outro</button>` : `<button class="btn btn-soft btn-sm" type="button" data-act="sim-other">Escolher outro</button>`}</div></div>
       </div>
       <div id="sm-resumo">${simResumoHTML()}</div>
       ${items.map(({ key, it, g, gi }) => {
@@ -4193,7 +4181,7 @@
         }
         return pre + `<article class="q" id="q-${key}"><div class="q-head"><div class="q-num">${esc(it.n)}</div><div class="q-body"><div class="q-meta">${chipsFor(it, { exam: true })}</div>${body}</div></div></article>`;
       }).join("")}
-      <div class="sim-fim"><button class="btn btn-primary" type="button" data-act="sim-other">${SIM.pronto ? "Escolher outro teste" : "Escolher outro simulado"}</button><button class="btn btn-ghost" type="button" data-act="sim-reset">Repetir este</button></div>
+      <div class="sim-fim">${SIM.pronto ? EXT.outroDaMateria(SIM.id) : ""}<button class="btn btn-primary" type="button" data-act="sim-other">${SIM.pronto ? "Escolher outra matéria" : "Escolher outro simulado"}</button><button class="btn btn-ghost" type="button" data-act="sim-reset">Repetir este</button></div>
     </div>`;
   }
   function updateSimTotal() {
@@ -5588,13 +5576,7 @@
         rr.innerHTML = `<h3>${ok ? `Certo. São ${it.cotacao} pontos.` : `Ali perdias ${it.cotacao} pontos.`}</h3><p>${it.explicacao}</p><p><b>${ok ? `Faltam ${200 - it.cotacao} pontos, em ${+rr.dataset.n - 1} perguntas.` : "Mais vale errar aqui do que no teste a sério."}</b></p>${plusBotao("Fazer o teste todo") || ""}`;
         break;
       }
-      case "sim-start": {
-        /* outra prova a meio: guarda-se sozinha e continua mais tarde */
-        if (st.sim && !st.sim.submitted && st.sim.id !== a.dataset.id) { const tit = SIM.titulo; if (simPausar()) toast(`<span class="tl">${lince()}</span><div><b>«${esc(tit)}» ficou guardado</b><span>Continuas quando quiseres, com o mesmo tempo.</span></div>`, 5000); }
-        clearInterval(timerInt); SIM = provaDe(a.dataset.id); if (SIM.pronto && !temPlus()) break;
-        { const P = simGuardadas(); if (P[SIM.id]) { delete P[SIM.id]; store.set("simPausa", P); } }
-        st.sim = { id: SIM.id, startedAt: Date.now(), submitted: false, answers: {}, scores: {} }; saveSim(); renderSim(); enhance(app); window.scrollTo({ top: 0, behavior: "instant" }); break;
-      }
+      case "sim-start": simStart(a.dataset.id); break;
       case "sim-voltar": {
         if (!simRetomar(a.dataset.id)) break; GC.event("prova-continuar");
         const h = SIM.pronto ? "#testes-prontos/" + SIM.id : "#simulado";
@@ -5630,7 +5612,7 @@
       case "sim-ir": { const e = document.getElementById("q-" + a.dataset.key); if (e) e.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); break; }
       case "code": abrirCodigo(); break;
       case "modal-close": closeModal(); break;
-      case "mais": abrirMais(); break;
+      case "mais": abrirMais(); EXT.menuMais(); break;
       case "diag-plano": {
         const g = {}; diagFracos().forEach((t) => { g[t.grupo] = (g[t.grupo] || 0) + 1; });
         const top = Object.keys(g).sort((x, y) => g[y] - g[x])[0] || "nenhum";
@@ -5651,6 +5633,7 @@
       case "tema": trocarTema(); break;
       case "modal-close-bg": if (ev.target === a) closeModal(); break;
       case "del-review": if (RV.isOwner && RV.db) RV.db.doc("reviews/" + a.dataset.id).delete().catch(() => {}); break;
+      default: if (EXT.acts[act]) EXT.acts[act](a);
     }
   });
 
@@ -5726,6 +5709,10 @@
   });
 
   /* ---------- arranque ---------- */
+  EXT = window.N20_EXTRAS({ $, $$, esc, ic, icFill, lince, strip, store, st, C, D, TOPICS, PRONTOS, SIMS, G, app, REDUCED, TOQUE, FOTO_ON, GC, AI, CONTA, AOVIVO, SITE, exameDate, nProvas: H.provas.length,
+    unlocked, temMod, temPlus, semConta, canOpen, canUse, consume, precisaLoginIA, erroIA, md, dkey, today, itemIndex, topicById, saiuEm, prevIdx, pontoFraco, diagFracos, srsUpdate,
+    reg, renderItem, enhance, formatPoems, route, openModal, openLogin, openPaywall, haptic, confetti, centerOf, addXP, sobe, saveRes, saveSim, saveStudied, v1,
+    folhaCab, plusCaixa, provaUma, simStart, simGuardadas, simMeio, simTempoMeio, parceiroAtivo, ttsStop, testeDisp, ouvir: (f) => { aoResponder = f; } });
   function renderDemoBar() {
     const bar = document.getElementById("demo-bar");
     if (!C.MODO_DEMO) { bar.hidden = true; return; }
@@ -5750,6 +5737,8 @@
   route();
   chipConta();
   chipInstalar();
+  const menuExt = () => { EXT.menu(); sideSet(location.hash === "#precos" ? "precos" : currentView); };
+  setTimeout(menuExt, 0);
   /* o Lince encolhe ao descer e sai da frente (com a barra do preço) quando os planos estão no ecrã */
   let fabY = window.scrollY;
   const fabUpd = () => {
@@ -5775,7 +5764,7 @@
       ssSet("n20:google-ok", "");
       if (!ssGet("n20:conv-msg")) toast(`<span class="tl">${lince()}</span><div><b>Sessão iniciada</b><span>O teu progresso fica guardado na conta.</span></div>`, 5000);
     } else if (CONTA.voltouGoogle === "erro") toast(`<span class="tl">${lince()}</span><div><b>Não foi possível entrar com a Google</b><span>Tenta outra vez ou usa o código por email.</span></div>`);
-  }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); topoSet(); leadPop(); });
+  }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); topoSet(); leadPop(); menuExt(); });
   { const pp = new URLSearchParams(location.search).get("p"); if (pp) usarParceiro(pp.slice(0, 40), false); }
   { const cod = new URLSearchParams(location.search).get("codigo"); if (cod) abrirCodigo(cod.slice(0, 40)); }
   initReviews();
