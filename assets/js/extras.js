@@ -375,6 +375,151 @@ window.N20_EXTRAS = function (A) {
     if (ok) { const [x, y] = A.centerOf(b); A.confetti(x, y, 18); }
   }
 
+  /* ============================================================
+     CONCURSO DE PARCEIROS: só para os parceiros e para o dono
+     Os prémios, as regras e a classificação vêm da base de dados. Aqui fica só o desenho.
+     ============================================================ */
+  const PARCS = (window.N20_PARCEIROS || []).filter((p) => p.codigo), parc = (c) => PARCS.find((p) => p.codigo.toUpperCase() === String(c || "").toUpperCase());
+  const nomeP = (c) => { const p = parc(c); return p ? p.nome.split(" ")[0] : String(c || ""); };
+  /* no pódio, dois parceiros com o mesmo nome próprio levam a inicial do apelido */
+  const nomeC = (p) => { const [n, ...r] = p.nome.split(" "), igual = PARCS.some((x) => x !== p && !x.oculto && x.nome.split(" ")[0] === n); return igual && r.length ? `${n} ${r[r.length - 1][0]}.` : n; };
+  const ORD = (n) => `${n}.º`, guarda = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k) || ""; if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch (e) { /* segue */ } return v || ""; };
+  const cqTok = (v) => guarda("n20:parc-tok", v), noLink = () => /^#parceiro(\/|$)/.test(location.hash), noEndereco = (h) => history.replaceState(history.state, "", location.pathname + location.search + h);
+  /* o link pessoal traz um código secreto: fica guardado neste separador e sai da barra de endereço */
+  function cqLe() { let h = location.hash; try { h = decodeURIComponent(h); } catch (e) { /* segue */ } const m = /^#parceiro\/([a-kmnp-z2-9]{10})(?:[^a-z0-9].*)?$/i.exec(h); if (m) { cqTok(m[1].toLowerCase()); noEndereco("#parceiro"); } }
+  cqLe();
+  /* dentro do Instagram e do TikTok o código volta para o endereço, para «Abrir no navegador» não o perder */
+  const DENTRO = /Instagram|FBAN|FBAV|Bytedance|musical_ly/i.test(navigator.userAgent);
+  const fase = (d) => { const t = Date.now(); return t < Date.parse(d.inicio) ? "antes" : t > Date.parse(d.fim) ? "fim" : "agora"; };
+  const dias = (t) => pl(Math.max(1, Math.ceil((Date.parse(t) - Date.now()) / 864e5)), "dia", "dias"), al = (n) => pl(n, "aluno", "alunos");
+  /* quem tem sessão guardada espera que a conta carregue antes de ver a página */
+  const temSessao = () => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token$/.test(localStorage.key(i))) return true; } catch (e) { /* sem armazenamento */ } return false; };
+  const contaPronta = async () => { for (let i = 0; i < 40 && !A.CONTA.user && temSessao(); i++) await espera(150); return A.CONTA.user; };
+  /* pódio: 2.º, 1.º e 3.º, com quem está em cada lugar */
+  function podio(d, quem) {
+    const L = [2, 1, 3].map((n) => { const c = quem && (quem.find((x) => x.lugar === n) || {}).codigo, p = c && parc(c); return `<li class="cqd-l cqd-${n}">${quem ? `<span class="cqd-q">${p ? (p.foto ? `<img src="${esc(p.foto)}" alt="" width="64" height="64">` : `<i>${esc(p.nome[0])}</i>`) + `<b>${esc(nomeC(p))}</b>` : `<i class="vz" aria-hidden="true">?</i><b>Livre</b>`}</span>` : ""}<div class="cqd-b"><b>${ORD(n)}</b><span>${esc(d.premios[n - 1] || "")}</span>${n === 1 && d.comissao ? `<small>e ${esc(d.comissao)} de comissão</small>` : ""}</div></li>`; });
+    return `<ol class="cqd" aria-label="Prémios">${L.join("")}</ol>`;
+  }
+  const sobePodio = () => $$(".cqd-b", app).forEach((b, i) => anima(b, [{ transform: "translateY(46%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 620, delay: [160, 340, 0][i] || 0 }));
+  const cqHeroi = (d, h, botoes, quem) => `<section class="cq"><div class="cq-t"><${h}>Quem trouxer mais alunos ganha.</${h}>
+        <p>Concurso dos parceiros da Nota20, de 1 de janeiro até ao dia do exame de Português.${fase(d) === "fim" ? " Já acabou." : ""}</p>${botoes ? `<div class="cq-a">${botoes}</div>` : ""}</div>${podio(d, quem)}</section>`;
+  const cqRegras = (d) => `<h2>As regras</h2><dl class="cq-r">${d.regras.map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl>
+      ${C.CONTACTO_EMAIL ? `<p class="cq-d">Tens dúvidas? Escreve para <a href="mailto:${esc(C.CONTACTO_EMAIL)}">${esc(C.CONTACTO_EMAIL)}</a>.</p>` : ""}`;
+  const cqCx = (h, p, b, foto, mais) => { app.innerHTML = `<div class="wrap${mais ? " cqp" : ""}"><section class="plg">${foto ? `<img src="${esc(foto)}" alt="" width="104" height="104">` : lince()}<h1>${h}</h1><p>${p}</p>${b || ""}</section>${mais || ""}</div>`; };
+  const cqOutraVez = `<button class="btn btn-ouro ld-big" type="button" data-act="cq-rever">Tentar outra vez</button>`;
+  /* página do concurso: quem não é parceiro só vê que é reservada */
+  async function concurso() {
+    cqCx("Só um momento", "A abrir a página…");
+    const u = await contaPronta(); if (location.hash !== "#concurso") return;
+    let d = { parceiro: false }; if (u) { try { d = await A.CONTA.rpc("concurso_estado"); } catch (e) { d = null; } if (location.hash !== "#concurso") return; }
+    if (!d) { cqCx("Não foi possível abrir a página", "Verifica a ligação à internet e tenta outra vez.", cqOutraVez); return; }
+    if (!d.parceiro && cqTok()) { location.hash = "#parceiro"; return; }
+    if (!d.parceiro) { cqCx("Página só para parceiros", u ? `A conta <b>${esc(u.email)}</b> não está ligada a nenhum código. Se és parceiro, abre o link que recebeste na mensagem.` : "Entra com a conta que ligaste ao teu código. Se ainda não ligaste nenhuma, abre o link que recebeste na mensagem.",
+      `${u ? "" : `<button class="btn btn-ouro ld-big" type="button" data-act="cq-entrar">Entrar</button>`}<a class="cq-l" href="#parcerias">Quero ser parceiro</a>`); return; }
+    app.innerHTML = `<div class="wrap cqp">${cqHeroi(d, "h1", d.dono ? `<a class="btn btn-ouro ld-big" href="#parcerias-admin">Ver os parceiros</a>` : `<a class="btn btn-ouro ld-big" href="#conta">Ver o meu lugar</a>`, d.top)}${cqRegras(d)}</div>`;
+    sobePodio();
+  }
+  /* cartão na conta de cada parceiro */
+  function cqCartao(d) {
+    const q = fase(d), m = d.meus[0], min = d.minimo;
+    const T = q === "antes" ? [`Começa em ${dias(d.inicio)}.`, "Só contam as compras feitas a partir de 1 de janeiro. Prepara já o teu primeiro vídeo."]
+      : q === "fim" ? [m.lugar ? `Acabaste em ${ORD(m.lugar)} lugar.` : "O concurso acabou.", "Os resultados ficam certos 15 dias depois do fim, quando acaba o prazo de reembolso."]
+      : m.lugar === 1 ? ["Estás em 1.º lugar.", `Acaba em ${dias(d.fim)}. Continua, para ninguém te passar.`]
+      : m.lugar ? [`Estás em ${ORD(m.lugar)} lugar.`, `Com mais ${al(m.falta)} passas para ${ORD(m.lugar - 1)}. Acaba em ${dias(d.fim)}.`]
+      : d.top.length ? ["Ainda não estás na classificação.", `Entras com o primeiro aluno. Acaba em ${dias(d.fim)}.`]
+      : ["O 1.º lugar está livre.", `É de quem trouxer o primeiro aluno. Acaba em ${dias(d.fim)}.`];
+    return `<section class="cq cq-c" id="cq"><div class="cq-t"><h2>Concurso de parceiros</h2><p class="cq-g">${T[0]}</p><p>${T[1]}</p>
+        ${q === "antes" ? "" : `<div class="cq-m"><i style="width:${Math.min(100, (m.n / min) * 100)}%"></i></div><p class="cq-n">${m.n >= min ? `Trouxeste ${al(m.n)}. Já podes ganhar um prémio.` : `${m.n} de ${min} alunos para poderes ganhar um prémio.`}</p>`}
+        <div class="cq-a">${q === "fim" ? "" : `<button class="btn btn-ouro" type="button" data-act="cq-link" data-c="${esc(m.codigo)}">Copiar o meu link</button>`}<a class="cq-l" href="#concurso">Ver as regras</a></div></div>${podio(d, d.top)}</section>`;
+  }
+  /* cartão na conta do dono */
+  function cqDono(d) {
+    const q = fase(d), L = d.todos || [], falta = L.filter((x) => !x.ligado).length, n = L.reduce((s, x) => s + x.n, 0);
+    return `<section class="cq cq-c" id="cq"><div class="cq-t"><h2>Concurso de parceiros</h2><p class="cq-g">${q === "antes" ? `Começa em ${dias(d.inicio)}.` : q === "fim" ? "O concurso acabou." : `Acaba em ${dias(d.fim)}.`}</p>
+        <p>${q === "antes" ? "" : `Os parceiros trouxeram ${al(n)}. `}${falta ? `${pl(falta, "parceiro ainda não ligou", "parceiros ainda não ligaram")} a conta.` : "Todos os parceiros já ligaram a conta."}</p>
+        <div class="cq-a"><a class="btn btn-ouro" href="#parcerias-admin">${falta ? "Enviar as mensagens" : "Ver os parceiros"}</a><a class="cq-l" href="#concurso">Ver as regras</a></div></div>${podio(d, d.top)}</section>`;
+  }
+  /* no painel das comissões (só o dono): classificação com números e mensagem para cada parceiro */
+  let cqD = null;
+  function cqAdmin(d) {
+    return `<section class="cqa" id="cq"><h2 class="des-h">Concurso de parceiros</h2><p class="small muted">${{ antes: "Começa a 1 de janeiro.", agora: `Acaba em ${dias(d.fim)}.`, fim: "Já acabou. Espera 15 dias pelos reembolsos antes de pagar." }[fase(d)]} Envia a cada parceiro a mensagem dele. Leva um link só seu, que lhe abre as regras, as vendas e a classificação. <a href="#concurso">Ver as regras</a></p>
+      <ul>${(d.todos || []).map((x) => { const p = parc(x.codigo); return `<li>${p && p.foto ? `<img src="${esc(p.foto)}" alt="" width="48" height="48" loading="lazy">` : `<i>${esc(nomeP(x.codigo)[0] || "?")}</i>`}<span><b>${esc(p ? p.nome : x.codigo)}</b><small>${x.lugar ? `${ORD(x.lugar)} lugar, ${al(x.n)}` : "Ainda sem alunos"}. ${x.ligado ? "Conta ligada." : "Conta por ligar."}</small></span><button class="btn btn-soft btn-sm" type="button" data-act="cq-msg" data-c="${esc(x.codigo)}" data-l="${x.ligado ? 1 : ""}">Mensagem</button></li>`; }).join("")}</ul></section>`;
+  }
+  const SITE0 = () => A.SITE().split("?")[0].split("#")[0];
+  /* tok = link pessoal, para quem ainda não ligou a conta; tt = versão para o TikTok, onde os links das mensagens não abrem com um toque */
+  function cqTexto(c, tok, tt) {
+    const d = cqD, q = fase(d), P = d.premios, onde = tok ? `${SITE0()}#parceiro/${tok}` : `${SITE0()}#conta`;
+    if (q === "fim") return `Olá, ${nomeP(c)}! O concurso entre os parceiros da Nota20 já acabou. O teu lugar e as tuas vendas estão aqui:\n${onde}\n\nObrigado por teres participado.`;
+    return `Olá, ${nomeP(c)}! ${q === "agora" ? "Já começou o concurso entre os parceiros da Nota20." : "A 1 de janeiro começa um concurso entre os parceiros da Nota20."}\n\nGanha quem trouxer mais alunos com o seu código até ao exame de Português:\n1.º lugar: ${P[0]} e a comissão sobe para ${d.comissao}\n2.º lugar: ${P[1]}\n3.º lugar: ${P[2]}\nPara ganhar, são precisos pelo menos ${d.minimo} alunos. A tua comissão normal continua igual.\n\n${tok ? "As regras estão neste link. Entra com a tua conta da Nota20 e ficas também a ver as tuas vendas e o teu lugar" : "As regras, as tuas vendas e o teu lugar estão na tua conta"}${tt ? " (copia o link para o navegador, porque no TikTok ele não abre com um toque)" : ""}:\n${onde}\n\n${tok ? "O link é só teu, por isso não o partilhes. " : ""}Se tiveres dúvidas, diz-me.`;
+  }
+  async function cqMensagem(a, novo) {
+    const c = a.dataset.c, t0 = a.textContent, lig = !!a.dataset.l && novo !== true; a.disabled = true; a.textContent = "A preparar…";
+    let tok = "";
+    try { if (!lig) tok = await A.CONTA.rpc("parceria_convidar", { p_codigo: c }); } catch (e) { tok = null; }
+    a.disabled = false; a.textContent = t0;
+    if (tok === null) { A.openModal(`<div class="pp"><h3>Não foi possível criar o link</h3><p class="muted">Verifica a ligação à internet e tenta outra vez.</p><button class="btn btn-soft" type="button" data-act="modal-close">Fechar</button></div>`); return; }
+    const p = parc(c) || {}, u = (x) => String(x || "").replace("@", ""), ig = u(p.instagram), tt = u(p.tiktok), t = cqTexto(c, tok);
+    const L = [["WhatsApp", "", `https://wa.me/?text=${encodeURIComponent(t)}`, "Abre com a mensagem escrita. Escolhes a pessoa e envias."],
+      ig && ["Instagram", t, `https://ig.me/m/${encodeURIComponent(ig)}`, `Copia a mensagem e abre a conversa com @${ig}. É só colar.`],
+      tt && ["TikTok", cqTexto(c, tok, true), `https://www.tiktok.com/@${encodeURIComponent(tt)}`, `Copia a mensagem e abre o perfil @${tt}. No TikTok o link não abre com um toque, por isso a mensagem pede para o copiar.`]].filter(Boolean);
+    A.openModal(`<div class="pp cqe"><h3>Mensagem para ${esc(nomeP(c))}</h3>
+      <ul>${L.map(([n, x, h, s]) => `<li><a href="${esc(h)}" target="_blank" rel="noopener" data-act="cq-envia" data-t="${esc(x)}"><b>${n}</b><span>${esc(s)}</span></a></li>`).join("")}</ul>
+      <pre>${esc(t)}</pre>
+      <div class="row"><button class="btn btn-soft" type="button" data-act="cq-copia">Copiar a mensagem</button></div>
+      ${lig ? `<p class="cqe-l">Esta conta já está ligada, por isso a mensagem não leva link pessoal. Se a pessoa mudou de conta, <button type="button" data-act="cq-novo" data-c="${esc(c)}">cria um link novo</button>.</p>` : ""}
+      <button class="pwn-n" type="button" data-act="modal-close">Fechar</button></div>`);
+  }
+  /* copia já, antes de o telemóvel mudar para a outra app */
+  function cqCopia(t, junto) {
+    const x = document.createElement("textarea"); x.value = t; x.setAttribute("readonly", ""); x.style.cssText = "position:absolute;left:-9999px;top:0;font-size:16px"; junto.append(x); x.select(); x.setSelectionRange(0, t.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* tenta a seguir */ } x.remove();
+    if (navigator.clipboard) { const p = navigator.clipboard.writeText(t).then(() => true, () => ok); return p; } return Promise.resolve(ok);
+  }
+  async function cqMostra() {
+    const h = location.hash; if (!A.CONTA.on || !A.CONTA.user || !/^#(conta|parcerias-admin)$/.test(h)) return;
+    let d; try { d = await A.CONTA.rpc("concurso_estado"); } catch (e) { return; }
+    if (!d || !d.parceiro || !d.premios || location.hash !== h) return;
+    if (d.dono) cqD = d;
+    for (let i = 0; i < 40; i++) {
+      if (location.hash !== h) return; if (document.getElementById("cq")) return;
+      const dono = h === "#conta" && d.dono, el = dono ? $(".page-head", app) : h === "#conta" ? document.getElementById("parc-painel") : ($("#pa-body", app) || {}).firstElementChild ? $("#pa-body", app) : null;
+      if (el && dono) { el.insertAdjacentHTML("afterend", cqDono(d)); semFab(true); sobePodio(); return; }
+      if (el && h === "#conta") { if (d.meus && d.meus.length) { el.insertAdjacentHTML("beforebegin", cqCartao(d)); semFab(true); sobePodio(); } return; }
+      if (el && d.dono) { el.insertAdjacentHTML("afterbegin", cqAdmin(d)); return; }
+      await espera(150);
+    }
+  }
+  /* o parceiro abre o link pessoal, vê as regras e liga a conta dele ao código */
+  let cqMau = null;
+  async function parceiro() {
+    cqLe();
+    const t = cqTok(), painel = `<a class="btn btn-ouro ld-big" href="#conta">Ver o meu painel</a>`;
+    /* a página volta a desenhar-se quando a conta carrega: a resposta do link fica guardada */
+    const mau = (d) => (d.motivo === "ligado" ? cqCx("A tua conta já está ligada", `Está ligada ao código ${esc(d.codigo)}.`, painel)
+      : d.motivo === "usado" ? cqCx("Este link já foi usado", "Cada link só serve uma vez. Se já ligaste a tua conta, entra para veres o teu painel. Se não foste tu, pede-nos um link novo.", painel)
+      : cqCx("Este link não está completo", "Abre-o outra vez a partir da mensagem que recebeste."));
+    if (!t && cqMau) { mau(cqMau); return; }
+    if (!t) { cqCx("Página dos parceiros", "Cada parceiro recebe um link só seu para ligar a conta. Se já ligaste a tua, o painel está na tua conta.", painel); return; }
+    cqCx("Só um momento", "A abrir o teu link…");
+    await contaPronta(); if (!noLink()) return;
+    let d; try { d = await A.CONTA.rpc("parceria_convite", { p_token: t }); } catch (e) { d = null; }
+    if (!noLink()) return;
+    if (!d) { cqCx("Não foi possível abrir o link", "Verifica a ligação à internet e tenta outra vez.", cqOutraVez); return; }
+    if (!d.ok) { cqMau = d; cqTok(null); mau(d); return; }
+    const p = parc(d.codigo), em = A.CONTA.user && A.CONTA.user.email, k = d.concurso && fase(d.concurso) !== "fim" ? d.concurso : null, mais = k ? cqHeroi(k, "h2", "", null) + cqRegras(k) : "", lug = k ? ", a tua comissão e o teu lugar no concurso" : " e a tua comissão";
+    if (DENTRO) noEndereco("#parceiro/" + t);
+    if (d.dono) { cqCx(`Link de ${esc(p ? p.nome : d.codigo)}`, "Está a funcionar. Podes abri-lo sem o gastar: só fica usado quando o parceiro ligar a conta dele.", `<a class="btn btn-ouro ld-big" href="#parcerias-admin">Voltar aos parceiros</a>`, p && p.foto, mais); return; }
+    cqCx(`Olá, ${esc(nomeP(d.codigo))}.`, em ? `Vais ligar o código ${esc(d.codigo)} à conta <b>${esc(em)}</b>. Ficas a ver as tuas vendas${lug}.` : `Entra com a tua conta para veres as vendas do código ${esc(d.codigo)}${lug}.`,
+      em ? `<button class="btn btn-ouro ld-big" type="button" data-act="cq-ligar">Ligar esta conta</button><button class="cq-l" type="button" data-act="cq-outra">Usar outra conta</button>` : `<button class="btn btn-ouro ld-big" type="button" data-act="cq-entrar">Entrar</button>`, p && p.foto, mais);
+  }
+  async function cqLigar(a) {
+    a.disabled = true; let r; try { r = await A.CONTA.rpc("parceria_ligar", { p_token: cqTok() }); } catch (e) { r = null; }
+    a.disabled = false;
+    if (!r || !r.ok) { const v = { dono: "Esta é a conta de administração. Abre o link com a conta do parceiro.", usado: "Este link já foi usado. Pede-nos um novo.", invalido: "Este link não está completo. Abre-o outra vez a partir da mensagem.", sessao: "A tua sessão acabou. Entra outra vez." }[r && r.motivo] || "Não foi possível ligar agora. Tenta outra vez."; let e = $(".plg .err", app); if (!e) { a.insertAdjacentHTML("beforebegin", `<p class="err" role="alert"></p>`); e = $(".plg .err", app); } e.textContent = v; return; }
+    cqTok(null); GC.event("parceiro-ligado"); A.haptic("festa"); if (!REDUCED) { const [x, y] = A.centerOf(a); A.confetti(x, y, 40); }
+    location.hash = "#conta";
+  }
+
   const acts = {
     "bj-outro": (a) => outroTeste(a.dataset.m),
     "bj-seguinte": (a) => { const m = a.dataset.m; if (st.sim && st.sim.submitted) { st.sim = null; A.saveSim(); } mesa(m, true); const h = "#testes-prontos/" + m; if (location.hash !== h) location.hash = h; else A.route(); setTimeout(() => baralhar(), 60); },
@@ -399,12 +544,28 @@ window.N20_EXTRAS = function (A) {
     "pais-wa": () => GC.event("pais-whatsapp"),
     "pais-copiar": (a) => { (navigator.clipboard ? navigator.clipboard.writeText(paisTxt()) : Promise.reject()).then(() => { a.textContent = "Copiado"; GC.event("pais-copiar"); setTimeout(() => { a.textContent = "Copiar"; }, 1800); }).catch(() => { a.textContent = "Seleciona e copia"; }); },
     "pais-pagar": () => { GC.event("pais-pagar"); try { sessionStorage.setItem("n20:pais", "1"); } catch (e) { /* segue */ } A.AOVIVO.checkout(""); },
+    "cq-link": (a) => { const u = `${SITE0()}?p=${encodeURIComponent(a.dataset.c)}`; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { a.textContent = "Link copiado"; GC.event("parceiro-link"); setTimeout(() => { a.textContent = "Copiar o meu link"; }, 1800); }).catch(() => { a.textContent = u.replace(/^https?:\/\//, ""); }); },
+    "cq-msg": cqMensagem,
+    "cq-novo": (a) => cqMensagem(a, true),
+    "cq-copia": (a) => { const t0 = "Copiar a mensagem"; cqCopia($(".cqe pre").textContent, a.closest(".cqe")).then((ok) => { a.textContent = ok ? "Mensagem copiada" : "Seleciona e copia"; setTimeout(() => { a.textContent = t0; }, 2000); }); },
+    "cq-envia": (a) => { const s = $("span", a); GC.event("parceiro-mensagem"); if (!a.dataset.t) return; cqCopia(a.dataset.t, a.closest(".cqe")).then((ok) => { a.classList.toggle("ok", ok); s.textContent = ok ? "Mensagem copiada. Cola-a na conversa." : "Não deu para copiar. Seleciona a mensagem aqui em baixo e copia."; }); },
+    "cq-entrar": () => { const h = noLink() ? "#parceiro" : "#concurso"; guarda("n20:parc-volta", h); A.openLogin("parceiro", () => { if (location.hash.split("/")[0] === h) A.route(); else location.hash = h; }); },
+    "cq-outra": () => { const b = document.createElement("button"); b.dataset.act = "conta-sair"; b.hidden = true; document.body.append(b); b.click(); b.remove(); },
+    "cq-ligar": cqLigar,
+    "cq-rever": () => A.route(),
     pq: perguntaResponde
   };
   document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "ev") { e.preventDefault(); e.target.click(); } if (e.key === "Enter" && EX && !e.target.closest("button, a, textarea, input")) { const b = $(".exn [data-act='ex-seg'], .exc-b [data-act='ex-percebi']", app); if (b) b.click(); } });
 
-  return { acts, vistas: { explicacao, exames }, baseDe, histDe, testeDet, outroDaMateria, simuladoIntro, explicaCartao, contaHTML, contaLiga, perguntaHTML, paisLink, paisPedido, paisObrigado,
-    menu: () => { const f = document.querySelector('[data-side="foto"]'); if (!f || document.querySelector('[data-side="explicacao"]')) return; const a = f.cloneNode(true); a.setAttribute("href", "#explicacao"); a.dataset.side = "explicacao"; a.removeAttribute("aria-current"); $("svg", a).outerHTML = ic("grad"); a.lastElementChild.textContent = "Explicação de hoje"; f.before(a); },
+  return { acts, vistas: { explicacao, exames, concurso, parceiro }, baseDe, histDe, testeDet, outroDaMateria, simuladoIntro, explicaCartao, contaHTML, contaLiga, perguntaHTML, paisLink, paisPedido, paisObrigado,
+    menu: () => { setTimeout(() => {
+        /* a conta carrega depois da página: quem abre logo #conta ou #parceiro vê a versão certa assim que ela chega */
+        if (A.CONTA.user && /^#(conta|parcerias-admin)$/.test(location.hash) && $('[data-act="login"]', app)) { A.route(); return; }
+        if (A.CONTA.user && $('[data-act="cq-entrar"]', app) && (noLink() || location.hash === "#concurso")) { A.route(); return; }
+        /* quem entra com a Google sai da página e volta ao início: retoma a página dos parceiros */
+        const v = guarda("n20:parc-volta"); if (A.CONTA.user && v) { guarda("n20:parc-volta", null); if (location.hash.split("/")[0] !== v) { location.hash = v; return; } }
+        cqMostra(); }, 0);
+      const f = document.querySelector('[data-side="foto"]'); if (!f || document.querySelector('[data-side="explicacao"]')) return; const a = f.cloneNode(true); a.setAttribute("href", "#explicacao"); a.dataset.side = "explicacao"; a.removeAttribute("aria-current"); $("svg", a).outerHTML = ic("grad"); a.lastElementChild.textContent = "Explicação de hoje"; f.before(a); },
     menuMais: () => { const g = document.querySelector(".tbm-g"); if (g) g.insertAdjacentHTML("afterbegin", `<a href="#explicacao" data-act="modal-close"><i>${ic("grad")}</i>Explicação de hoje</a>`); },
-    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); semFab(/^#(exames|simulado|testes-prontos|pais)/.test(location.hash)); } };
+    largar: () => { if (EX && EX.fechada) EX = null; A.ouvir(null); foco(false); semFab(/^#(exames|simulado|testes-prontos|pais|concurso|parceiro)/.test(location.hash)); } };
 };
