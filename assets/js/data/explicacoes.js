@@ -80,7 +80,7 @@ N20.explica = {
     ["A infância é o que perdeu", "A *infância* aparece como um tempo feliz, em que não se pensava. Mas nem disso tem a certeza: pode ser uma saudade inventada agora.", "A forma ajuda: quadras e versos curtos, com a música das canções tradicionais."]] },
   "heteronimos": { c: [
     ["Três poetas, três vidas", "Pessoa não usou só nomes falsos: inventou autores, com biografia, profissão e maneira de escrever. *Caeiro* é o mestre dos outros.", "Caeiro vive no campo, Reis é médico, Campos é engenheiro."],
-    ["Caeiro só quer ver", "Para ele, as coisas são o que são, e pensar estraga. Confia nos *sentidos*, sobretudo nos olhos. Escreve sem rima e com palavras simples, como quem fala.", "«O meu olhar é nítido como um girassol.»"],
+    ["Caeiro só quer ver", "Para ele, as coisas são o que são, e pensar estraga. Confia nos *sentidos*, sobretudo nos olhos. Escreve sem rima e com palavras simples, como quem fala.", "Para Caeiro, uma flor é só uma flor. Não esconde mais nada."],
     ["Reis quer sofrer pouco", "Sabe que a vida é curta e que o destino manda. Por isso vive o momento sem paixões fortes. Escreve *odes*, com a ordem das palavras trocada e vocabulário raro.", "*Carpe diem*, sim, mas com calma: ver o rio passar sem se agarrar a nada."],
     ["Campos tem três fases", "Primeiro o *tédio*. Depois a *euforia* das máquinas, com versos enormes e gritos. No fim, o *cansaço* e o vazio, com saudades da infância.", "Se há motores e exclamações, pensa na «Ode Triunfal». Se há desistência, é a última fase."]] },
   "mensagem": { c: [

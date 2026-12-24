@@ -4414,7 +4414,7 @@ body:has(.tc) #ia-fab { display: none; }
   .exk { grid-template-columns: auto 1fr; gap: 16px; padding: 18px; } .exk .btn { grid-column: 1 / -1; justify-content: center; } .exk-c { width: 72px; height: 86px; } .exk-c i { width: 54px; height: 74px; left: 6px; } .exk-c .lince { width: 46px; height: 46px; } .exk-t b { font-size: 1.36rem; } }
 [data-theme="dark"] .exc-i p b { background: linear-gradient(transparent 60%, #7a5a10 60%); } [data-theme="dark"] .exc-i small, [data-theme="dark"] .exc-i p.exc-e > b:first-child { color: #8fb0ff; background: none; } [data-theme="dark"] .bj-l .ok svg { color: #3ddc97; }
 
-body.ex-on :is(#ia-fab, .promo-bar) { display: none !important; } body.ex-foco .tabbar { display: none !important; } body.ex-foco .foot { display: none; } body.ex-foco :is(#toast, .toast, .badge-toast, .conq) { display: none; } .exq :is(.voz-only, .foto-g) { display: none; }
+body.ex-on :is(#ia-fab, .promo-bar) { display: none !important; } body.ex-foco .tabbar { display: none !important; } body.ex-foco .foot { display: none; } body.ex-on :is(#toast, .toast) { display: none; } .exq :is(.voz-only, .foto-g) { display: none; }
 .pwn .saida-box, .pwn .saida-box b { color: #3a2a00; }
 
 /* no telemóvel, a lista do que há na app fica só com os nomes */
