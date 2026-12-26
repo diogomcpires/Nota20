@@ -126,7 +126,7 @@
   const CONTA = (() => {
     const on = !!(C.SUPABASE_URL && C.SUPABASE_KEY);
     const REF = on ? ((String(C.SUPABASE_URL).match(/https:\/\/([^.]+)/) || [])[1] || "") : "";
-    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto"]);
+    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto", "dono"]);
     let sb = null, user = null, perfil = null, carregar = null, timer = null, ultima = null, voltouGoogle = false;
     const temSessao = () => { try { return !!localStorage.getItem(`sb-${REF}-auth-token`); } catch (e) { return false; } };
     const lib = () => window.supabase && window.supabase.createClient ? Promise.resolve() : (carregar = carregar || new Promise((ok, falha) => {
@@ -156,10 +156,23 @@
       if (!user) return;
       try { const { data } = await sb.from("ia_creditos").select("explicador,correcao").eq("user_id", user.id).maybeSingle(); creditos = { explicador: (data && data.explicador) || 0, correcao: (data && data.correcao) || 0 }; } catch (e) { /* fica o que havia */ }
     }
+    /* o que só o servidor pode dizer ou dar: se a conta é a de administração e o conteúdo pago (testes do Nota20+ e Exame Previsto).
+       O conteúdo vem uma vez, a quem tem acesso, e fica guardado no aparelho; depois só volta a vir se mudar. */
+    let dono = !!store.get("dono", false), sabeDono = false, chegou = false;
+    async function extra() {
+      const r = await Promise.race([sb.rpc("conta_extra", { p_tem: D.guardado.tem() }), new Promise((ok) => setTimeout(() => ok({ error: true }), 12000))]);
+      if (r.error || !r.data) return false;
+      sabeDono = true;
+      if (dono !== !!r.data.dono) { dono = !!r.data.dono; store.set("dono", dono); const t = dono && currentView === "conta" && !document.getElementById("conta-dono") && $(".conta-tema", app); if (t) t.insertAdjacentHTML("beforebegin", donoLink()); }
+      for (const c of r.data.conteudo || []) if (D.guardado.por(c.chave, c.versao, c.dados)) chegou = true;
+      return true;
+    }
+    const extraSe = (falta) => (falta ? extra().catch(() => false) : null);
     async function perfilEPlano() {
-      const { data } = await sb.from("perfis").select("plano,email,completo_ate,teste_usado,plus").eq("id", user.id).maybeSingle();
+      const [{ data }] = await Promise.all([sb.from("perfis").select("plano,email,completo_ate,teste_usado,plus").eq("id", user.id).maybeSingle(), extraSe(true)]);
       perfil = data || null;
       if (!perfil) return;
+      await extraSe(perfil.plus && !D.guardado.cheio("testes")); /* a compra pode ter entrado entre os dois pedidos */
       if (!!perfil.plus !== !!store.get("plus", false)) { store.set("plus", !!perfil.plus); if (currentView === "testes-prontos") setTimeout(() => { renderProntos(); enhance(app); }, 0); }
       const mensal = perfil.plano === "mensal" && !!perfil.completo_ate && Date.parse(perfil.completo_ate) > Date.now();
       const conv = !mensal && perfil.plano !== "completo" && !!perfil.completo_ate && Date.parse(perfil.completo_ate) > Date.now();
@@ -174,6 +187,7 @@
         for (const r of ms || []) if (!modAte[r.modulo] || Date.parse(r.ate) > Date.parse(modAte[r.modulo])) modAte[r.modulo] = r.ate;
         store.set("modulos", modAte);
       }
+      await extraSe(temMod("exames") && !D.guardado.cheio("previsto"));
       precosAtualiza();
     }
     /* teste grátis de 7 dias do Completo (uma vez por conta) */
@@ -222,7 +236,11 @@
     }
     function retirarAcessoConta() {
     store.set("plus", false); const tinha = st.unlocked; if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); } return tinha && !st.unlocked; }
-    async function arranque() {
+    let arr = null;
+    const arranque = () => (arr = arr || arranca());
+    /* uma página precisa de conteúdo que ainda não está neste aparelho */
+    async function buscar(chave) { await arranque(); if (user && !D.guardado.cheio(chave)) await extra(); }
+    async function arranca() {
       if (!on) return;
       /* o acesso pago vive na conta: sem sessão válida, este aparelho deixa de o ter */
       const q = new URLSearchParams(location.search), doGoogle = !!C.GOOGLE_LOGIN && (q.has("code") || q.has("error_description"));
@@ -240,7 +258,7 @@
         if (!user) { if (retirarAcessoConta()) route(); return; }
         const antes = unlocked();
         if (await depoisDeEntrar()) { if (voltouGoogle === true) ssSet("n20:google-ok", "1"); location.reload(); return; }
-        if (unlocked() !== antes) route(); else { chipConta(); refreshReviews(); renderPromo(); }
+        if (unlocked() !== antes || (chegou && /^(inicio|plano|estudar|exercicios|erros|revisao|treino)$/.test(currentView) && Object.keys(st.res).some((k) => k.startsWith("previsto-")))) route(); else { chipConta(); refreshReviews(); renderPromo(); }
       } catch (e) { /* sem rede: continua com o que está no navegador */ }
     }
     async function pedirCodigo(email) {
@@ -281,7 +299,7 @@
     async function sair() {
       try { await enviar(); } catch (e) { /* segue */ }
       if (sb) await sb.auth.signOut().catch(() => {});
-      user = null; perfil = null;
+      user = null; perfil = null; dono = sabeDono = false; store.set("dono", false); store.set("plus", false);
       if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); }
     }
     async function ia(mode, messages) {
@@ -319,7 +337,7 @@
       const { error } = await sb.functions.invoke("apagar-conta", { method: "POST" });
       if (error) throw error;
       await sb.auth.signOut().catch(() => {});
-      user = null; perfil = null;
+      user = null; perfil = null; dono = sabeDono = false; store.set("dono", false); store.set("plus", false);
       if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); }
     }
     /* ranking semanal: só alcunha, escola e XP da semana (quem aderiu) */
@@ -331,9 +349,9 @@
     }
     async function rankSair() { if (!user) return; await cliente(); await sb.from("ranking_semana").delete().eq("user_id", user.id); }
     window.addEventListener("pagehide", () => { if (user) enviar().catch(() => {}); });
-    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar,
+    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, buscar, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar,
       get voltouGoogle() { return voltouGoogle; },
-      get user() { return user; }, get perfil() { return perfil; }, get ultima() { return ultima; } };
+      get user() { return user; }, get perfil() { return perfil; }, get dono() { return dono; }, get naoDono() { return sabeDono && !dono; }, get ultima() { return ultima; } };
   })();
   { const set0 = store.set; store.set = (k, v) => { set0(k, v); CONTA.agendar(k); }; }
   if (CONTA.on && st.unlocked && !store.get("unlockedConta", false) && !(C.ACCESS_CODE_HASHES || []).length) { st.unlocked = false; store.set("unlocked", false); }
@@ -561,6 +579,8 @@
       <p class="small muted" style="margin:0">Atualiza sozinho a cada compra. O pagamento das comissões é feito no fim de cada mês.</p>
     </div>`;
   }
+  /* só para a conta de administração (quem o diz é o servidor) */
+  const donoLink = () => `<a class="btn btn-soft mt" id="conta-dono" href="#parcerias-admin">${ic("star")} Comissões dos parceiros</a>`;
   function renderConta() {
     const u = CONTA.user, p = CONTA.perfil;
     const fmtData = (d) => d ? d.toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
@@ -585,7 +605,7 @@
             <button class="btn btn-ghost btn-sm" type="button" data-act="conta-apagar" style="color:var(--coral-d)">Apagar a minha conta</button></details>`
         : `<div class="card"><button class="btn btn-primary" type="button" data-act="login" data-m="guardar">${ic("user")} Entrar ou criar conta</button>
             <p class="small muted" style="font-weight:600;margin:12px 0 0">Já compraste? Entra com o mesmo email da compra e o plano Completo abre logo.</p></div>`}
-      ${CONTA.user && ["diogomcpires2007@gmail.com", "nota20en@gmail.com"].includes(String(CONTA.user.email || "").toLowerCase()) ? `<a class="btn btn-soft mt" href="#parcerias-admin">${ic("star")} Comissões dos parceiros</a>` : ""}
+      ${CONTA.user && CONTA.dono ? donoLink() : ""}
       <div class="card mt conta-tema"><span><b>Aparência</b><span class="small muted" style="font-weight:600">Tema escuro para estudar à noite.</span></span><button class="btn btn-soft btn-sm" type="button" data-act="tema">${ic("moon")}<span data-tema-lab>${temaEscuro() ? "Tema claro" : "Tema escuro"}</span></button></div>
     </div>`;
     if (u) painelParceiro();
@@ -1942,7 +1962,7 @@
     let it = null;
     if (sel === "foto-meu") { if (meu && TIPOS_MEU[meu.t] && (meu.en || meu.t === "gramatica")) it = { ...TIPOS_MEU[meu.t][1], enunciado: esc(meu.en || "As perguntas estão na minha folha.").replace(/\n/g, "<br>"), criterios: [], resolucao: "" }; }
     else if (FOLHA_IT[sel]) it = FOLHA_IT[sel];
-    else if (sel) { const e = itemIndex().get(sel); it = e && e.item; }
+    else if (sel) { const e = itemIndex().get(sel); it = e && !e.item.falta && e.item; }
     const form = sel === "foto-meu" && !it;
     if (it) reg(sel, it, { folha: true });
     const rapida = FOTO_ON && !it && !form;
@@ -2574,9 +2594,20 @@
   /* ---------- Exames ---------- */
   /* a página dos exames é a gaveta de arquivo (extras.js) */
   const renderExams = () => EXT.vistas.exames();
+  /* quem tem acesso mas ainda não tem o conteúdo neste aparelho (primeira vez, ou ficou sem rede a meio) */
+  function aBuscar(chave) {
+    app.innerHTML = `<div class="wrap" style="padding-top:48px;padding-bottom:60px"><div class="empty" id="a-buscar" aria-live="polite">${lince()}<span>A abrir…</span></div></div>`;
+    const el = document.getElementById("a-buscar");
+    CONTA.buscar(chave).catch(() => {}).then(() => {
+      if (!el.isConnected) return;
+      if (D.guardado.cheio(chave)) { route(); return; }
+      el.innerHTML = `${lince()}<span>Não foi possível abrir agora. Confirma a ligação à internet e tenta outra vez.</span><button class="btn btn-primary btn-sm" type="button" data-act="reabrir">Tentar outra vez</button>`;
+    });
+  }
   function renderExam(id) {
     const e = EXAMS.find((x) => x.id === id);
     if (!e) return renderExams();
+    if (e.falta && canOpen(e)) return aBuscar("previsto");
     const head = `<div class="banner ${e.previsto ? "g-I prev-banner" : "g-II"}">
       <span class="big-ico">${e.previsto ? icFill("flame") : ic("file")}</span>
       <span class="crumbs"><a href="#exames">Exames</a> / ${e.previsto ? "Previsão Nota20" : `${e.ano} · ${esc(e.fase)}`}</span>
@@ -2722,7 +2753,7 @@
   /* ---------- Os meus erros ---------- */
   function errosKeys() {
     const idx = itemIndex();
-    return Object.keys(st.res).filter((k) => st.res[k] && st.res[k].ok === false && idx.has(k));
+    return Object.keys(st.res).filter((k) => st.res[k] && st.res[k].ok === false && idx.has(k) && !idx.get(k).item.falta);
   }
   function renderErros() {
     const idx = itemIndex();
@@ -3977,7 +4008,9 @@
   function renderProntos() {
     const id = (/^#testes-prontos\/([\w-]+)$/.exec(location.hash) || [])[1], mat = EXT.baseDe(id), t = id && PRONTOS.find((x) => x.id === mat), ma = EXT.baseDe(SIM.id);
     /* o teste a decorrer ou acabado só aparece na página da matéria dele; as outras ficam livres para escolher */
-    if (st.sim && SIM.pronto && temPlus() && (st.sim.submitted ? mat === ma : !t || mat === ma)) return st.sim.submitted ? renderSimResults() : renderSimRunning();
+    const decorre = st.sim && SIM.pronto && temPlus() && (st.sim.submitted ? mat === ma : !t || mat === ma);
+    if ((decorre || t) && temPlus() && !D.guardado.cheio("testes")) return aBuscar("testes");
+    if (decorre) return st.sim.submitted ? renderSimResults() : renderSimRunning();
     if (t) return EXT.testeDet(t);
     app.innerHTML = `<div class="tc"><div class="wrap">
       <div class="tc-h"><h1>Um teste antes do teste.</h1><p>Escolhes a matéria e sai-te um teste à sorte. Fazes outro, sai outro diferente.</p>
@@ -4376,7 +4409,7 @@
   }
   function srsDue() {
     const t = today(), idx = itemIndex();
-    return Object.keys(st.srs).filter((k) => st.srs[k][1] <= t && idx.has(k)).sort((a, b) => (st.srs[a][1] < st.srs[b][1] ? -1 : st.srs[a][1] > st.srs[b][1] ? 1 : 0));
+    return Object.keys(st.srs).filter((k) => st.srs[k][1] <= t && idx.has(k) && !idx.get(k).item.falta).sort((a, b) => (st.srs[a][1] < st.srs[b][1] ? -1 : st.srs[a][1] > st.srs[b][1] ? 1 : 0));
   }
   function srsProximas() {
     const t = today(), prox = {};
@@ -5194,13 +5227,13 @@
 
   /* ---------- painel privado das comissões (só para o dono) ---------- */
   const eur = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
-  const PA_DONOS = ["diogomcpires2007@gmail.com", "nota20en@gmail.com"];
+  /* quem é o dono decide-se no servidor (parcerias_admin recusa as outras contas) */
   async function renderParcAdmin() {
-    const dono = CONTA.user && PA_DONOS.includes(String(CONTA.user.email || "").toLowerCase());
-    if (!dono) { app.innerHTML = `<div class="wrap" style="max-width:820px;padding-bottom:60px"><div class="page-head"><h1>Página reservada</h1><p>Entra com a conta de administração para veres as comissões.</p></div>${CONTA.user ? "" : `<button class="btn btn-primary" type="button" data-act="login">Entrar</button>`}</div>`; return; }
+    const reservada = () => { app.innerHTML = `<div class="wrap" style="max-width:820px;padding-bottom:60px"><div class="page-head"><h1>Página reservada</h1><p>Entra com a conta de administração para veres as comissões.</p></div>${CONTA.user ? "" : `<button class="btn btn-primary" type="button" data-act="login">Entrar</button>`}</div>`; };
+    if (!CONTA.user || CONTA.naoDono) { reservada(); return; }
     app.innerHTML = `<div class="wrap" style="padding-bottom:60px"><div class="page-head"><span class="eyebrow">${ic("star", 'width="18" height="18"')} Só tu vês isto</span><h1>Comissões dos parceiros</h1><p id="pa-sub">A carregar…</p></div><div id="pa-body"></div></div>`;
     let d;
-    try { d = await CONTA.rpc("parcerias_admin"); } catch (e) { const s = document.getElementById("pa-sub"); if (s) s.textContent = "Não foi possível carregar. Recarrega a página."; return; }
+    try { d = await CONTA.rpc("parcerias_admin"); } catch (e) { if (currentView === "parcerias-admin" && /sem permissao/.test((e && e.message) || "")) { reservada(); return; } const s = document.getElementById("pa-sub"); if (s) s.textContent = "Não foi possível carregar. Recarrega a página."; return; }
     if (currentView !== "parcerias-admin") return;
     const taxa = (parseFloat(C.PARCEIROS_COMISSAO) || 25) / 100, G14 = 14 * 864e5, agora = Date.now();
     const cods = [...new Set([...PARC.map((p) => p.codigo), ...d.vendas.map((v) => v.codigo), ...d.pagamentos.map((p) => p.codigo)])];
@@ -5490,7 +5523,7 @@
       }
       case "refazer": {
         /* refazer um conjunto de perguntas (desafio, revisão, treino) como treino */
-        const idx = itemIndex(), keys = String(a.dataset.keys || "").split(",").filter((k) => idx.has(k));
+        const idx = itemIndex(), keys = String(a.dataset.keys || "").split(",").filter((k) => idx.has(k) && !idx.get(k).item.falta);
         if (!keys.length) break;
         keys.forEach((k) => { if (st.res[k] && st.res[k].ok === false) wasWrong.add(k); delete st.res[k]; });
         saveRes();
@@ -5528,6 +5561,7 @@
       case "pronto-mv": estanteVai(st.prontoI + +a.dataset.v); break;
       case "pronto-ver": if (+a.dataset.i === st.prontoI) estanteAbre(); else estanteVai(+a.dataset.i); break;
       case "pronto-abrir": estanteAbre(); break;
+      case "reabrir": route(); break;
       case "pronto-prova": {
         const tt = PRONTOS.find((x) => location.hash.endsWith(x.id)), box = document.getElementById("tu"); if (!tt || !box || box.dataset.ok) break;
         const it = tt.grupos[1].partes[0].itens[tt.amostra], e = +a.dataset.i, ok = e === it.certa, rr = $(".tu-r", box); box.dataset.ok = "1";
