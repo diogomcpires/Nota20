@@ -236,7 +236,7 @@
     }
     function retirarAcessoConta() {
     store.set("plus", false); const tinha = st.unlocked; if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); } return tinha && !st.unlocked; }
-    let arr = null;
+    let arr = null, aRecarregar = false;
     const arranque = () => (arr = arr || arranca());
     /* uma página precisa de conteúdo que ainda não está neste aparelho */
     async function buscar(chave) { await arranque(); if (user && !D.guardado.cheio(chave)) await extra(); }
@@ -257,7 +257,7 @@
         }
         if (!user) { if (retirarAcessoConta()) route(); return; }
         const antes = unlocked();
-        if (await depoisDeEntrar()) { if (voltouGoogle === true) ssSet("n20:google-ok", "1"); location.reload(); return; }
+        if (await depoisDeEntrar()) { aRecarregar = true; if (voltouGoogle === true) ssSet("n20:google-ok", "1"); location.reload(); return; }
         if (unlocked() !== antes || (chegou && /^(inicio|plano|estudar|exercicios|erros|revisao|treino)$/.test(currentView) && Object.keys(st.res).some((k) => k.startsWith("previsto-")))) route(); else { chipConta(); refreshReviews(); renderPromo(); }
       } catch (e) { /* sem rede: continua com o que está no navegador */ }
     }
@@ -351,7 +351,7 @@
     window.addEventListener("pagehide", () => { if (user) enviar().catch(() => {}); });
     return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, buscar, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar,
       get voltouGoogle() { return voltouGoogle; },
-      get user() { return user; }, get perfil() { return perfil; }, get dono() { return dono; }, get naoDono() { return sabeDono && !dono; }, get ultima() { return ultima; } };
+      get user() { return user; }, get perfil() { return perfil; }, get dono() { return dono; }, get aRecarregar() { return aRecarregar; }, get naoDono() { return sabeDono && !dono; }, get ultima() { return ultima; } };
   })();
   { const set0 = store.set; store.set = (k, v) => { set0(k, v); CONTA.agendar(k); }; }
   if (CONTA.on && st.unlocked && !store.get("unlockedConta", false) && !(C.ACCESS_CODE_HASHES || []).length) { st.unlocked = false; store.set("unlocked", false); }
@@ -493,7 +493,18 @@
         <p class="small muted" id="login-msg" aria-live="polite" style="font-weight:700;margin:6px 0 0"></p>
         <p class="small muted" style="margin:6px 0 0">Ao continuar, aceitas os <a href="#termos" data-act="modal-close">Termos e a Política de privacidade</a>.</p>
       </form>`);
+    const ped = codPedido(), f0 = ped && document.getElementById("login-form");
+    if (f0) { $("#login-email", f0).value = ped; passoCodigo(f0, ped); return; }
     setTimeout(() => { const i = document.getElementById("login-email"); if (i) { if (motivo === "convite" && convEmail && !i.value) i.value = convEmail; i.focus(); } }, 50);
+  }
+  /* código pedido há menos de 15 minutos neste separador: se a página recarregar enquanto se vê o email, a janela reabre logo no código */
+  const codPedido = () => { try { const x = JSON.parse(ssGet("n20:cod") || "null"); return x && Date.now() - x.t < 9e5 ? x.e : ""; } catch (e) { return ""; } };
+  function passoCodigo(f, email) {
+    const btn = $("button[type=submit]", f);
+    $(".login-codigo", f).hidden = false; $("#login-email", f).readOnly = true;
+    btn.dataset.step = "codigo"; btn.textContent = "Entrar";
+    $("#login-msg", f).innerHTML = `Enviámos um código para <b>${esc(email)}</b>. Vê também o spam. <button type="button" class="linklike" data-act="login-reenviar">Reenviar</button> · <button type="button" class="linklike" data-act="login-outro">Mudar de email</button>`;
+    setTimeout(() => { const t = document.getElementById("login-token"); if (t) t.focus(); }, 50);
   }
   const erroConta = (e) => {
     const c = (e && (e.code || e.error_code)) || "", m = String((e && e.message) || "");
@@ -510,10 +521,8 @@
       btn.disabled = true; msg.textContent = "A enviar…";
       try {
         await CONTA.pedirCodigo(email);
-        $(".login-codigo", f).hidden = false; $("#login-email", f).readOnly = true;
-        btn.dataset.step = "codigo"; btn.textContent = "Entrar";
-        msg.innerHTML = `Enviámos um código para <b>${esc(email)}</b>. Vê também o spam. <button type="button" class="linklike" data-act="login-reenviar">Reenviar</button>`;
-        setTimeout(() => { const t = document.getElementById("login-token"); if (t) t.focus(); }, 50);
+        ssSet("n20:cod", JSON.stringify({ e: email, t: Date.now() }));
+        passoCodigo(f, email);
       } catch (e) { msg.textContent = erroConta(e); }
       btn.disabled = false; return;
     }
@@ -522,8 +531,10 @@
     btn.disabled = true; msg.textContent = "A confirmar…";
     try {
       const recarregar = await CONTA.confirmarCodigo(email, token);
+      ssSet("n20:cod", "");
       closeModal(); chipConta();
       const depois = depoisLogin; depoisLogin = null;
+      await recuou();
       if (recarregar) { location.reload(); return; }
       if (ssGet("n20:conv-msg")) mostrarConvMsg();
       else toast(`<span class="tl">${lince()}</span><div><b>Sessão iniciada</b><span>${CONTA.perfil && CONTA.perfil.plano === "completo" ? "O teu plano Completo está ativo." : "O teu progresso fica guardado na tua conta."}</span></div>`);
@@ -4356,6 +4367,12 @@
     /* só recua se a entrada do histórico ainda for desta janela: se entretanto abriu outra (ex.: o login), não a fecha */
     setTimeout(() => { if (location.href === c.href && history.state && history.state.n20c === c.id) history.back(); }, 0);
   }
+  /* fechar uma janela dá um passo atrás no histórico; se a página sair ou recarregar antes de esse passo acabar, o navegador cancela a saída */
+  const recuou = () => new Promise((ok) => {
+    if (!(history.state && history.state.n20c)) { ok(); return; }
+    const t = setTimeout(ok, 500);
+    addEventListener("popstate", () => { clearTimeout(t); setTimeout(ok, 0); }, { once: true });
+  });
   addEventListener("popstate", () => {
     const c = camadas.pop(); if (!c) return;
     try { c.fechar(true); } catch (e) { /* segue */ }
@@ -5438,6 +5455,7 @@
       case "parc-tirar": usarParceiro("", true); break;
       case "pa-assoc": { const sel = $("select", a.closest(".pa-assoc")); if (!sel) break; a.disabled = true; CONTA.rpc("parceria_associar", { p_promo: a.dataset.p, p_codigo: sel.value }).then(() => { renderParcAdmin(); }).catch(() => { a.disabled = false; a.textContent = "Erro, tenta outra vez"; }); break; }
       case "pa-pagar": { const v = Math.round(parseFloat(String(a.dataset.v))); if (!(v > 0)) break; if (!window.confirm(`Registar que pagaste ${eur(v)} a ${a.dataset.n}?`)) break; a.disabled = true; CONTA.rpc("parceria_registar_pagamento", { p_codigo: a.dataset.c, p_valor: v, p_nota: null }).then(() => { renderParcAdmin(); }).catch(() => { a.disabled = false; a.textContent = "Erro, tenta outra vez"; }); break; }
+      case "login-outro": { ssSet("n20:cod", ""); const f = document.getElementById("login-form"); if (!f) break; const i = $("#login-email", f), b = $("button[type=submit]", f); $(".login-codigo", f).hidden = true; $("#login-token", f).value = ""; b.dataset.step = "email"; b.textContent = "Enviar código"; b.disabled = false; $("#login-msg", f).textContent = ""; i.readOnly = false; i.value = ""; i.focus(); break; }
       case "login-reenviar": { const f = document.getElementById("login-form"); const em = f && $("#login-email", f).value.trim().toLowerCase(); if (!em) break; a.disabled = true; CONTA.pedirCodigo(em).then(() => { a.textContent = "Enviado!"; }).catch((e) => { a.textContent = erroConta(e); }); break; }
       case "conta-guardar": CONTA.enviar().then(() => { a.textContent = "Guardado!"; }).catch(() => { a.textContent = "Sem ligação"; }); break;
       case "ir-avaliar": { const tt = document.getElementById("toast"); if (tt) tt.remove(); GC.event("avaliar-abrir"); const ir = () => { const a = document.getElementById("avaliacoes"); if (a) window.scrollTo({ top: a.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); };

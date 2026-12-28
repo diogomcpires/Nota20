@@ -384,10 +384,16 @@ window.N20_EXTRAS = function (A) {
   /* no pódio, dois parceiros com o mesmo nome próprio levam a inicial do apelido */
   const nomeC = (p) => { const [n, ...r] = p.nome.split(" "), igual = PARCS.some((x) => x !== p && !x.oculto && x.nome.split(" ")[0] === n); return igual && r.length ? `${n} ${r[r.length - 1][0]}.` : n; };
   const ORD = (n) => `${n}.º`, guarda = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k) || ""; if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch (e) { /* segue */ } return v || ""; };
-  const cqTok = (v) => guarda("n20:parc-tok", v), noLink = () => /^#parceiro(\/|$)/.test(location.hash), noEndereco = (h) => history.replaceState(history.state, "", location.pathname + location.search + h);
-  /* o link pessoal traz um código secreto: fica guardado neste separador e sai da barra de endereço */
+  /* também fica no aparelho durante 3 dias: quem sai para criar a conta e volta noutro separador não perde o link */
+  const cqTok = (v) => { const k = "n20p:parc-tok"; try {
+      if (v) localStorage.setItem(k, JSON.stringify({ v, t: Date.now() })); else if (v === null) localStorage.removeItem(k);
+      else { const s = guarda("n20:parc-tok"); if (s) return s; const x = JSON.parse(localStorage.getItem(k) || "null"); return x && Date.now() - x.t < 2592e5 ? x.v : ""; }
+    } catch (e) { /* segue */ } return guarda("n20:parc-tok", v); }, noLink = () => /^#parceiro(\/|$)/.test(location.hash), noEndereco = (h) => history.replaceState(history.state, "", location.pathname + location.search + h);
+  /* o link pessoal traz um código secreto: fica guardado e sai da barra de endereço */
   function cqLe() { let h = location.hash; try { h = decodeURIComponent(h); } catch (e) { /* segue */ } const m = /^#parceiro\/([a-kmnp-z2-9]{10})(?:[^a-z0-9].*)?$/i.exec(h); if (m) { cqTok(m[1].toLowerCase()); noEndereco("#parceiro"); } }
   cqLe();
+  /* quem cancela a entrada na Google volta à página dos parceiros de onde saiu */
+  if (/[?&]error_description=/.test(location.search) && !location.hash) { const v = guarda("n20:parc-volta"); if (v) noEndereco(v); }
   /* dentro do Instagram e do TikTok o código volta para o endereço, para «Abrir no navegador» não o perder */
   const DENTRO = /Instagram|FBAN|FBAV|Bytedance|musical_ly/i.test(navigator.userAgent);
   const fase = (d) => { const t = Date.now(); return t < Date.parse(d.inicio) ? "antes" : t > Date.parse(d.fim) ? "fim" : "agora"; };
@@ -594,7 +600,7 @@ window.N20_EXTRAS = function (A) {
         if (A.CONTA.user && /^#(conta|parcerias-admin)$/.test(location.hash) && $('[data-act="login"]', app)) { A.route(); return; }
         if (A.CONTA.user && $('[data-act="cq-entrar"]', app) && (noLink() || location.hash === "#concurso")) { A.route(); return; }
         /* quem entra com a Google sai da página e volta ao início: retoma a página dos parceiros */
-        const v = guarda("n20:parc-volta"); if (A.CONTA.user && v) { guarda("n20:parc-volta", null); if (location.hash.split("/")[0] !== v) { location.hash = v; return; } }
+        const v = guarda("n20:parc-volta"); if (A.CONTA.user && v && !A.CONTA.aRecarregar) { guarda("n20:parc-volta", null); if (location.hash.split("/")[0] !== v) { location.hash = v; return; } }
         cqVe(); cqMostra(); }, 0);
       const f = document.querySelector('[data-side="foto"]'); if (!f || document.querySelector('[data-side="explicacao"]')) return; const a = f.cloneNode(true); a.setAttribute("href", "#explicacao"); a.dataset.side = "explicacao"; a.removeAttribute("aria-current"); $("svg", a).outerHTML = ic("grad"); a.lastElementChild.textContent = "Explicação de hoje"; f.before(a); },
     menuMais: () => { const g = document.querySelector(".tbm-g"); if (g) g.insertAdjacentHTML("afterbegin", `<a href="#explicacao" data-act="modal-close"><i>${ic("grad")}</i>Explicação de hoje</a>`); cqMenus(); },
