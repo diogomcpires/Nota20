@@ -1,6 +1,8 @@
 / /index.html 200
 /alice/ /alice/index.html 200
 /alice /alice/ 301
+/correcao-por-foto/ /correcao-por-foto/index.html 200
+/correcao-por-foto /correcao-por-foto/ 301
 /exames-por-tema/ /exames-por-tema/index.html 200
 /exames-por-tema /exames-por-tema/ 301
 /ferramentas/ /ferramentas/index.html 200
@@ -9,6 +11,8 @@
 /guias /guias/ 301
 /nono/ /nono/index.html 200
 /nono /nono/ 301
+/precos/ /precos/index.html 200
+/precos /precos/ 301
 /privacidade/ /privacidade/index.html 200
 /privacidade /privacidade/ 301
 /resumos/ /resumos/index.html 200
