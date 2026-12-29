@@ -128,7 +128,7 @@
   const CONTA = (() => {
     const on = !!(C.SUPABASE_URL && C.SUPABASE_KEY);
     const REF = on ? ((String(C.SUPABASE_URL).match(/https:\/\/([^.]+)/) || [])[1] || "") : "";
-    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto", "dono", "modulos", "_dev", "_de"]);
+    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto", "dono", "modulos", "_dev", "_de", "dicasEsc"]);
     let sb = null, user = null, perfil = null, carregar = null, timer = null, ultima = null, voltouGoogle = false;
     const temSessao = () => { try { return !!localStorage.getItem(`sb-${REF}-auth-token`); } catch (e) { return false; } };
     const lib = () => window.supabase && window.supabase.createClient ? Promise.resolve() : (carregar = carregar || new Promise((ok, falha) => {
@@ -191,16 +191,29 @@
     }
     /* o que só o servidor pode dizer ou dar: se a conta é a de administração e o conteúdo pago (testes do Nota20+ e Exame Previsto).
        O conteúdo vem uma vez, a quem tem acesso, e fica guardado no aparelho; depois só volta a vir se mudar. */
-    let dono = !!store.get("dono", false), sabeDono = false, chegou = false;
+    let dono = !!store.get("dono", false), sabeDono = false, chegou = false, dicas = null, perguntar = false;
     async function extra() {
       const r = await Promise.race([sb.rpc("conta_extra", { p_tem: D.guardado.tem() }), new Promise((ok) => setTimeout(() => ok({ error: true }), 12000))]);
       if (r.error || !r.data) return false;
-      sabeDono = true;
+      sabeDono = true; dicas = typeof r.data.dicas === "string" ? r.data.dicas : null; perguntar = !!r.data.perguntar;
       if (dono !== !!r.data.dono) { dono = !!r.data.dono; store.set("dono", dono); const t = dono && currentView === "conta" && !document.getElementById("conta-dono") && $(".conta-tema", app); if (t) t.insertAdjacentHTML("beforebegin", donoLink()); }
       for (const c of r.data.conteudo || []) if (D.guardado.por(c.chave, c.versao, c.dados)) chegou = true;
       return true;
     }
     const extraSe = (falta) => (falta ? extra().catch(() => false) : null);
+    /* dicas por email: true = quer, false = não quer, null = viu o aviso ao criar conta e não disse nada */
+    async function escolherDicas(quer, onde) {
+      if (!user) return false;
+      const { data, error } = await sb.rpc("dicas_escolher", { p_quer: quer, p_onde: onde });
+      if (error || !data || data === "sessao") return false;
+      dicas = data; if (quer !== null) { perguntar = false; GC.event(quer ? "dicas-sim" : "dicas-nao"); }
+      return true;
+    }
+    /* o que se marcou na janela de entrada só pode ir para a conta depois de ela existir */
+    async function enviaDicas() {
+      const e = store.get("dicasEsc", null); if (!e) return;
+      if (Date.now() - e.t > 864e5 || (await escolherDicas(e.q === 0 ? false : null, "registo").catch(() => false))) { try { localStorage.removeItem("n20:dicasEsc"); } catch (x) { /* segue */ } }
+    }
     async function perfilEPlano() {
       const [{ data }] = await Promise.all([sb.from("perfis").select("plano,email,completo_ate,teste_usado,plus").eq("id", user.id).maybeSingle(), extraSe(true)]);
       perfil = data || null;
@@ -266,6 +279,7 @@
     }
     async function depoisDeEntrar() {
       await perfilEPlano();
+      await enviaDicas();
       if (store.get("conviteCod", null)) { try { await usarConvite(); } catch (e) { /* tenta na próxima entrada */ } }
       else if (ssGet("n20:querTeste") === "1") { try { await ativarTeste(); } catch (e) { /* */ } }
       const recarregar = await sincronizar();
@@ -434,7 +448,7 @@
       if (document.visibilityState !== "visible" || !user || !nuvem || !ultima || Date.now() - ultima < 3e5) return;
       sincronizar().then((novo) => { if (!novo) return; refresca(); if (/^(inicio|estudar|plano)$/.test(currentView) && !camadas.length) route(); }).catch(() => {});
     });
-    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, buscar, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar, pagouEntretanto, anota: (k, v) => { if (!NAO_SINC.has(k)) notas.anota(k, v); }, lembra: () => notas.lembra(),
+    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, buscar, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar, pagouEntretanto, escolherDicas, get dicas() { return dicas; }, get perguntarDicas() { return perguntar; }, anota: (k, v) => { if (!NAO_SINC.has(k)) notas.anota(k, v); }, lembra: () => notas.lembra(),
       get voltouGoogle() { return voltouGoogle; },
       get user() { return user; }, get perfil() { return perfil; }, get dono() { return dono; }, get aRecarregar() { return aRecarregar; }, get naoDono() { return sabeDono && !dono; }, get ultima() { return ultima; } };
   })();
@@ -599,8 +613,10 @@
         </div>
         <div class="row"><button class="btn btn-primary" type="submit" data-step="email">Enviar código</button><button class="btn btn-ghost" type="button" data-act="modal-close">Agora não</button></div>
         <p class="small muted" id="login-msg" aria-live="polite" style="font-weight:700;margin:6px 0 0"></p>
+        <label class="consent login-dicas"><input type="checkbox" id="login-dicas"><span>Nas primeiras semanas mandamos-te dicas de estudo e informação sobre os planos por email. <b>Marca aqui se não quiseres.</b></span></label>
         <p class="small muted" style="margin:6px 0 0">Ao continuar, aceitas os <a href="#termos" data-act="modal-close">Termos e a Política de privacidade</a>.</p>
       </form>`);
+    { const x = document.getElementById("login-dicas"), e = store.get("dicasEsc", null); if (x && e && e.q === 0) x.checked = true; }
     const ped = codPedido(), f0 = ped && document.getElementById("login-form");
     if (f0) { $("#login-email", f0).value = ped; passoCodigo(f0, ped); return; }
     setTimeout(() => { const i = document.getElementById("login-email"); if (i) { if (motivo === "convite" && convEmail && !i.value) i.value = convEmail; i.focus(); } }, 50);
@@ -622,7 +638,9 @@
     if (c === "email_address_invalid" || /invalid email/i.test(m)) return "Esse email não parece válido.";
     return "Não foi possível agora. Verifica a ligação e tenta outra vez.";
   };
+  const guardaDicas = () => { const x = document.getElementById("login-dicas"); if (x) store.set("dicasEsc", { q: x.checked ? 0 : null, t: Date.now() }); };
   async function submitLogin(f) {
+    guardaDicas();
     const msg = $("#login-msg", f), btn = $("button[type=submit]", f), email = $("#login-email", f).value.trim().toLowerCase();
     if (!email) return;
     if (btn.dataset.step === "email") {
@@ -712,6 +730,7 @@
             <p><b>Email</b><span>${esc(u.email || "")}</span></p>
             <p><b>Plano</b><span>${p && p.plano === "mensal" && unlocked() ? '<span class="chip free">Mensal</span> renova todos os meses · <a href="#precos">ver preços</a>' : p && p.plano === "completo" ? '<span class="chip free">' + (temPlus() ? "Nota20+" : "Completo") + '</span> <a href="#precos">ver preços</a>' : convAtivo() ? `<span class="chip free">Completo</span> ${p && p.teste_usado ? "teste grátis" : "oferta de um amigo"}, até ${esc(new Date(convAte).toLocaleDateString("pt-PT", { day: "numeric", month: "long" }))} · <a href="#precos">manter até ao exame</a>` : `Grátis · <a href="#precos">ver o plano Completo</a>`}</span></p>
             <p><b>Progresso</b><span>${CONTA.ultima ? `guardado às ${esc(fmtData(CONTA.ultima))}` : "guardado automaticamente"} · ${st.xp} XP</span></p>
+            ${CONTA.dicas === null ? "" : `<p><b>Dicas por email</b><span>${/^(sim|avisado)$/.test(CONTA.dicas) ? `ligadas · <button type="button" class="linklike" data-act="dicas" data-q="0">desligar</button>` : `desligadas · <button type="button" class="linklike" data-act="dicas" data-q="1">ligar</button>`}</span></p>`}
             <div class="row mt"><button class="btn btn-ghost btn-sm" type="button" data-act="conta-guardar">Guardar agora</button><button class="btn btn-soft btn-sm" type="button" data-act="conta-sair">Sair</button></div>
             <div class="row mt"><button class="btn btn-yellow btn-sm" type="button" data-act="ir-avaliar">⭐ Avaliar a Nota20</button></div>
           </div>
@@ -3595,6 +3614,31 @@
   }
   /* caixa do guia grátis: aparece uma vez por visita a quem ainda não deixou o email nem tem conta,
      depois de ~30 s na app ou ao abrir a 3.ª página. Fechada, só volta 7 dias depois. Nunca tapa o ecrã. */
+  function dicasPop() {
+    const v = store.get("dicasPerg", { n: 0, t: 0 });
+    if (!CONTA.user || !CONTA.perguntarDicas || v.n >= 2 || Date.now() - v.t < 14 * 864e5) return;
+    const tentar = () => {
+      if (!CONTA.user || !CONTA.perguntarDicas || document.querySelector(".lead-pop")) return;
+      if (/^#(precos|conta|pausa|termos|diagnostico|desafio|simulado|treino|parceiro|concurso)/.test(location.hash) || $(".modal-bg") || $(".toast") || document.hidden || QZ) { setTimeout(tentar, 12000); return; }
+      store.set("dicasPerg", { n: v.n + 1, t: Date.now() });
+      const el = document.createElement("aside"); el.className = "lead-pop dicas-pop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Dicas por email");
+      el.innerHTML = `<button class="lp-x" type="button" aria-label="Fechar">×</button><h3>Queres receber dicas por email?</h3>
+        <p>Cada email pega num problema que faz perder pontos e mostra como o resolver. São dez, durante um mês, e também falam dos planos.</p>
+        <div class="row"><button class="btn btn-primary btn-sm" type="button" data-q="1">Quero receber</button><button class="btn btn-ghost btn-sm" type="button" data-q="0">Não, obrigado</button></div>`;
+      document.body.appendChild(el);
+      let cam = null;
+      const fechar = (viaVoltar) => { if (!el.isConnected || el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 250); removeEventListener("keydown", esc); if (cam && viaVoltar !== true) camadaFechada(cam); };
+      const esc = (e) => { if (e.key === "Escape") fechar(); };
+      cam = abrirCamada(() => fechar(true)); addEventListener("keydown", esc);
+      el.addEventListener("click", (e) => {
+        if (e.target.closest(".lp-x")) { fechar(); return; }
+        const b = e.target.closest("[data-q]"); if (!b) return;
+        const quer = b.dataset.q === "1"; $$("button", el).forEach((x) => { x.disabled = true; });
+        CONTA.escolherDicas(quer, "app").catch(() => false).then((ok) => { fechar(); if (quer) toast(`<span class="tl">${lince()}</span><div><b>${ok ? "Combinado" : "Não deu agora"}</b><span>${ok ? "O primeiro email chega num destes dias, ao fim da tarde." : "Podes ligar as dicas em «A minha conta»."}</span></div>`, 5000); });
+      });
+    };
+    setTimeout(tentar, 9000);
+  }
   function leadPop() {
     try {
       if (!leadsOn() || store.get("lead", false) || CONTA.user || C.MODO_DEMO) return;
@@ -3730,7 +3774,7 @@
           <li><b>Compra</b>: nome, email e dados do pagamento são tratados pela Stripe e por nós para ativar o acesso e emitir a fatura (obrigação legal). As faturas são guardadas durante o prazo legal.</li>
           <li><b>Perguntas, textos e fotografias de respostas</b>: são enviados a um fornecedor de inteligência artificial (Anthropic) só para gerar a resposta. A resposta da IA fica guardada até 24 horas, para não a perderes se ficares sem rede. Não guardamos as fotografias. Não fotografes o teu nome nem outras pessoas.</li>
           ${C.GOATCOUNTER ? `<li><b>Estatísticas de visitas</b>: contamos as visitas e algumas ações (por exemplo, criar um plano) de forma anónima, com o GoatCounter. Não usamos cookies nem guardamos o teu IP.</li>` : ""}
-          <li><b>Emails</b>: se criares conta ou fizeres uma compra, enviamos-te emails da conta (código de entrada, boas-vindas, confirmação de compra) e, se marcares um teste da escola, um lembrete antes do teste. Os emails são enviados pelo Resend (servidores na União Europeia). Podes deixar de receber lembretes no link que vem em cada um.</li>
+          <li><b>Emails</b>: se criares conta ou fizeres uma compra, enviamos-te emails da conta (código de entrada, boas-vindas, fim do acesso grátis, confirmação de compra) e, se marcares um teste da escola, um lembrete antes do teste. Nas primeiras semanas enviamos-te também dicas de estudo e informação sobre os planos, a não ser que digas que não ao criares conta. Os emails são enviados pelo Resend (servidores na União Europeia). Podes sair quando quiseres, no link que vem em cada um ou em «A minha conta».</li>
           ${C.POSTHOG_KEY ? `<li><b>Melhorar a app</b>:usamos o PostHog (servidores na União Europeia) para perceber como a app é usada: que páginas abres, onde clicas e onde desistes, incluindo gravações anónimas do ecrã em que o que escreves fica escondido. Não usa cookies nem guarda nada no teu dispositivo, e não liga estes dados ao teu nome ou email.</li>` : ""}
         </ul>
         <p>Versão completa e atualizada: <a href="privacidade/">nota20app.pt/privacidade</a>. Se entrares com a Google, recebemos só o teu nome, email e fotografia de perfil.</p>
@@ -5578,7 +5622,7 @@
       case "ics": downloadICS(); break;
       case "share-progress": shareProgress(); break;
       case "login": openLogin(a.dataset.m || ""); break;
-      case "login-google": a.disabled = true; CONTA.entrarGoogle().catch(() => { a.disabled = false; const m = document.getElementById("login-msg"); if (m) m.textContent = "Não foi possível abrir a Google agora. Usa o código por email."; }); break;
+      case "login-google": a.disabled = true; guardaDicas(); CONTA.entrarGoogle().catch(() => { a.disabled = false; const m = document.getElementById("login-msg"); if (m) m.textContent = "Não foi possível abrir a Google agora. Usa o código por email."; }); break;
       case "parc-copiar": { const cod = a.dataset.c, lab = $("i", a); (navigator.clipboard ? navigator.clipboard.writeText(cod) : Promise.reject()).then(() => { a.classList.add("ok"); if (lab) lab.textContent = "Copiado!"; setTimeout(() => { a.classList.remove("ok"); if (lab) lab.textContent = "Copiar"; }, 1800); }).catch(() => { if (lab) lab.textContent = "Seleciona e copia"; }); GC.event("parceiro-copiar"); break; }
       case "parc-usar": usarParceiro(a.dataset.c, true); break;
       case "parc-tirar": usarParceiro("", true); break;
@@ -5586,6 +5630,7 @@
       case "pa-pagar": { const v = Math.round(parseFloat(String(a.dataset.v))); if (!(v > 0)) break; if (!window.confirm(`Registar que pagaste ${eur(v)} a ${a.dataset.n}?`)) break; a.disabled = true; CONTA.rpc("parceria_registar_pagamento", { p_codigo: a.dataset.c, p_valor: v, p_nota: null }).then(() => { renderParcAdmin(); }).catch(() => { a.disabled = false; a.textContent = "Erro, tenta outra vez"; }); break; }
       case "login-outro": { ssSet("n20:cod", ""); const f = document.getElementById("login-form"); if (!f) break; const i = $("#login-email", f), b = $("button[type=submit]", f); $(".login-codigo", f).hidden = true; $("#login-token", f).value = ""; b.dataset.step = "email"; b.textContent = "Enviar código"; b.disabled = false; $("#login-msg", f).textContent = ""; i.readOnly = false; i.value = ""; i.focus(); break; }
       case "login-reenviar": { const f = document.getElementById("login-form"); const em = f && $("#login-email", f).value.trim().toLowerCase(); if (!em) break; a.disabled = true; CONTA.pedirCodigo(em).then(() => { a.textContent = "Enviado!"; }).catch((e) => { a.textContent = erroConta(e); }); break; }
+      case "dicas": a.disabled = true; CONTA.escolherDicas(a.dataset.q === "1", "conta").catch(() => false).then((ok) => { if (ok && currentView === "conta") route(); else a.textContent = "tenta outra vez"; a.disabled = false; }); break;
       case "conta-guardar": CONTA.enviar().then(() => { a.textContent = "Guardado!"; }).catch(() => { a.textContent = "Sem ligação"; }); break;
       case "ir-avaliar": { const tt = document.getElementById("toast"); if (tt) tt.remove(); GC.event("avaliar-abrir"); const ir = () => { const a = document.getElementById("avaliacoes"); if (a) window.scrollTo({ top: a.getBoundingClientRect().top + scrollY - 70, behavior: "smooth" }); };
         if (currentView === "inicio") ir(); else { location.hash = "inicio"; setTimeout(ir, 800); } break; }
@@ -5905,7 +5950,7 @@
       ssSet("n20:google-ok", "");
       if (!ssGet("n20:conv-msg")) toast(`<span class="tl">${lince()}</span><div><b>Sessão iniciada</b><span>O teu progresso fica guardado na conta.</span></div>`, 5000);
     } else if (CONTA.voltouGoogle === "erro") toast(`<span class="tl">${lince()}</span><div><b>Não foi possível entrar com a Google</b><span>Tenta outra vez ou usa o código por email.</span></div>`);
-  }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); sideSet(currentView); leadPop(); menuExt(); });
+  }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); sideSet(currentView); leadPop(); dicasPop(); menuExt(); });
   { const pp = new URLSearchParams(location.search).get("p"); if (pp) usarParceiro(pp.slice(0, 40), false); }
   { const cod = new URLSearchParams(location.search).get("codigo"); if (cod) abrirCodigo(cod.slice(0, 40)); }
   initReviews();
