@@ -2173,6 +2173,7 @@
 
   const FAQ = [
     ["O que inclui o plano grátis?", `${nFree} tópicos completos, o início de todos os outros, ${LIM.exercicios} exercícios com correção, ${LIM.explicador} perguntas ao explicador, o Grupo I do exame de 2025 resolvido e os ${FREE_PREV} tópicos mais prováveis de 2027. Chega para veres como funciona; para estudares tudo até ao exame, há o plano Completo.`],
+    ...(C.PLUS_LINK ? [["O que é o Nota20+?", `É o plano mais completo: tudo o que há no Completo e mais três coisas. Testes prontos de ${PRONTOS.length} matérias, sempre um diferente; 10 folhas corrigidas por foto por dia; e a prova inteira corrigida de uma vez, em todos os simulados. Custa ${C.PLUS_PRECO}, uma vez, com acesso até ${C.ACESSO_ATE}.`]] : []),
     ["Os tópicos prováveis vão mesmo sair?", `Ninguém sabe ao certo: o EduQA (que substituiu o IAVE) pode escolher qualquer conteúdo das Aprendizagens Essenciais. A previsão ordena os tópicos a partir do que saiu nas últimas ${H.provas.length} provas, para saberes por onde começar. Usa-a para definir prioridades, não para deixares matéria de fora.`],
     ...(CRIADOR ? [["Quem fez a Nota20?", "Um aluno do Instituto Superior Técnico (Universidade de Lisboa) que teve 19,5 no exame nacional de Português. A Nota20 junta num só sítio a preparação para o exame: plano, matéria, exames resolvidos e simulados."]] : []),
     ...(G ? [["E se eu não gostar?", `Tens ${G} dias de garantia: se a Nota20 não for para ti, devolvemos o dinheiro.`]] : []),
@@ -2182,7 +2183,7 @@
     ["Como funciona o plano de estudo?", "Escolhes os dias e o tempo que tens por dia. A Nota20 distribui os tópicos pela ordem dos mais prováveis, com treinos, textos do Grupo III, exames e simulados. Se falhares um dia, o plano reorganiza-se. Podes adicionar as sessões ao calendário do telemóvel."],
     ["Dá para usar como app no telemóvel?", "Sim. No Android, abre a Nota20 no Chrome e escolhe «Instalar app». No iPhone, abre no Safari, toca em Partilhar e depois em «Adicionar ao ecrã principal»."],
     ["Preciso de criar conta?", CONTA.on ? "Não, o plano grátis funciona sem conta e o progresso fica guardado neste navegador. Se criares conta (grátis, só com o email, sem palavra-passe), o progresso fica guardado e continuas em qualquer dispositivo. Para comprar o plano Completo, a conta é necessária: assim o acesso fica sempre contigo." : "Não. O teu progresso, o XP e os dias seguidos ficam guardados neste navegador. Se mudares de telemóvel ou apagares os dados do navegador, não passam contigo."],
-    ["Como funciona o pagamento?", `Podes escolher: pagamento único de ${C.PRECO}, sem subscrição, com acesso até ${C.ACESSO_ATE}${C.PAYMENT_LINK_MES ? `; ou ${C.PRECO_MES || "4,99 €"} por mês, que renova sozinho e cancelas quando quiseres` : ""}. Também podes experimentar o Completo 7 dias grátis, sem cartão.`],
+    ["Como funciona o pagamento?", `Podes escolher: pagamento único de ${C.PRECO}, sem subscrição, com acesso até ${C.ACESSO_ATE}${C.PAYMENT_LINK_MES ? `; ou ${C.PRECO_MES || "4,99 €"} por mês, que renova sozinho e cancelas quando quiseres` : ""}${C.PLUS_LINK ? `; ou o Nota20+, por ${C.PLUS_PRECO}, também num pagamento único` : ""}. Também podes experimentar o Completo 7 dias grátis, sem cartão.`],
     ["Serve para Português Língua Não Materna?", "Não. A Nota20 está pensada para a prova 639 (Português, 12.º ano)."]
   ];
 
@@ -2294,8 +2295,8 @@
       ["Os meus erros e nota prevista", Y, Y],
       ["Simulados cronometrados", N, String(SIMS.length)],
       ["Cábula para imprimir", "Tópicos grátis", "Completa"],
-      ["Perguntas ao explicador", String(LIM.explicador), "Sem limite fixo"],
-      ["Correção com IA", String(LIM.correcao), "Sem limite fixo"],
+      ["Perguntas ao explicador", String(LIM.explicador), "40 por dia"],
+      ["Correção com IA", String(LIM.correcao), "10 por dia"],
       ...(G ? [["Garantia de reembolso", "–", `${G} dias`]] : [])
     ];
     return `<div class="compare rv"><table><caption class="sr">Comparação entre o plano Grátis e o plano Completo</caption>

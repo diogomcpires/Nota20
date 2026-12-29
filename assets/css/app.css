@@ -4483,3 +4483,7 @@ a.a-ver{opacity:.65;pointer-events:none}
 .tc2.g-I .tc-cta.c-new{color:#2b1400}
 .plan-cta .btn{white-space:normal}
 .composer .btn{flex:none}
+
+/* oferta de −10%: o cartão azul passava o branco para o texto, em cima de fundo creme */
+.saida-box, .saida-box b { color: #3a2a00; }
+[data-theme="dark"] :is(.saida-box, .pwn .saida-box), [data-theme="dark"] :is(.saida-box, .pwn .saida-box) b { color: #ffeeb8; }
