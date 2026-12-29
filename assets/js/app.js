@@ -3,6 +3,7 @@
    ============================================================ */
 (function () {
   "use strict";
+  if (window.N20FALTA && window.N20FALTA()) return; /* faltou um ficheiro (rede fraca): a página vai tentar outra vez */
 
   const C = window.N20_CONFIG;
   const D = window.N20;
@@ -58,7 +59,8 @@
   const wordCount = (t) => (String(t).trim().match(/\S+/g) || []).length;
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
-  const today = () => new Date().toISOString().slice(0, 10);
+  const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = () => diaDe(new Date());
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem("n20:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -88,8 +90,8 @@
   const saveStudied = () => store.set("studied", [...st.studied]);
   const saveRes = () => store.set("res", st.res);
   const saveSim = () => store.set("sim", st.sim);
-  let draftT;
-  const saveDraft = (k, v) => { st.drafts[k] = v; clearTimeout(draftT); draftT = setTimeout(() => store.set("drafts", st.drafts), 350); };
+  let draftT, rascunhos = store.get("drafts", {}); /* rascunhos: os que já estão guardados */
+  const saveDraft = (k, v) => { st.drafts[k] = v; clearTimeout(draftT); draftT = setTimeout(() => { store.set("drafts", st.drafts); rascunhos = Object.assign({}, st.drafts); }, 350); };
 
   const G = +C.GARANTIA_DIAS || 0;
   const LIM = Object.assign({ exercicios: 10, explicador: 3, correcao: 1 }, C.LIMITES_GRATIS || {});
@@ -126,7 +128,7 @@
   const CONTA = (() => {
     const on = !!(C.SUPABASE_URL && C.SUPABASE_KEY);
     const REF = on ? ((String(C.SUPABASE_URL).match(/https:\/\/([^.]+)/) || [])[1] || "") : "";
-    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto", "dono"]);
+    const NAO_SINC = new Set(["plus", "unlocked", "unlockedConta", "previewFree", "used", "counted", "tema", "convAte", "conviteCod", "convFimVisto", "dono", "modulos", "_dev", "_de"]);
     let sb = null, user = null, perfil = null, carregar = null, timer = null, ultima = null, voltouGoogle = false;
     const temSessao = () => { try { return !!localStorage.getItem(`sb-${REF}-auth-token`); } catch (e) { return false; } };
     const lib = () => window.supabase && window.supabase.createClient ? Promise.resolve() : (carregar = carregar || new Promise((ok, falha) => {
@@ -144,11 +146,42 @@
       try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("n20:") && !NAO_SINC.has(k.slice(4))) o[k.slice(4)] = localStorage.getItem(k); } } catch (e) { /* sem armazenamento */ }
       return o;
     }
-    const xpDe = (o) => { try { return +JSON.parse(o.xp || "0") || 0; } catch (e) { return 0; } };
-    async function enviar() {
-      if (!sb || !user) return;
-      const { error } = await sb.from("progresso").upsert({ user_id: user.id, dados: local(), atualizado_em: new Date().toISOString() });
-      if (!error) ultima = new Date();
+    /* o progresso junta-se sempre ao que já está na conta (assets/js/junta.js): o telemóvel e o computador não se apagam um ao outro */
+    const J = window.N20JUNTA;
+    const lsGet = (k) => { try { return localStorage.getItem("n20:" + k); } catch (e) { return null; } };
+    const lsSet = (k, v) => { try { localStorage.setItem("n20:" + k, v); } catch (e) { /* cheio */ } };
+    let nuvem = null, nuvemT = null; /* o último progresso conhecido da conta e quando foi guardado */
+    const aparelho = store.get("_dev", "") || Math.random().toString(36).slice(2, 8); store.set("_dev", aparelho);
+    const notas = J.anotador({ ler: lsGet, por: lsSet, naConta: (k) => (nuvem ? nuvem[k] : undefined), dev: aparelho });
+    /* o que muda sem o aluno dar por isso: não vale a pena recarregar a página só por causa destas */
+    const CALADAS = new Set(["_t", "_c", "ultimo", "exF", "foco", "leadPopAte", "saidaAte", "saidaUsada", "packNudge", "precosVistos", "parceiro", "avalPedido", "lead", "testeAno", "testeRegime", "media", "calcMedia", "diagMeio"]);
+    const poeLocal = (R) => { R.paraCa.forEach((k) => lsSet(k, R.dados[k])); return R.paraCa.some((k) => !CALADAS.has(k)); };
+    async function lerNuvem() {
+      const { data, error } = await sb.from("progresso").select("dados,atualizado_em").eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
+      nuvem = (data && data.dados) || {}; nuvemT = (data && data.atualizado_em) || null;
+    }
+    /* guarda na conta. Só grava por cima do que conhece: se outro aparelho gravou entretanto, lê, junta e tenta outra vez */
+    async function enviarJa() {
+      for (let i = 0; i < 4; i++) {
+        if (!user) return;
+        if (nuvem === null) await lerNuvem();
+        const R = J.juntar(nuvem, local()), agora = new Date().toISOString();
+        if (nuvemT && !R.paraLa.length) { ultima = new Date(); return; }
+        const { data, error } = nuvemT
+          ? await sb.from("progresso").update({ dados: R.dados, atualizado_em: agora }).eq("user_id", user.id).eq("atualizado_em", nuvemT).select("atualizado_em")
+          : await sb.from("progresso").insert({ user_id: user.id, dados: R.dados, atualizado_em: agora }).select("atualizado_em");
+        if (error && error.code !== "23505") throw error;
+        if (!error && data && data.length) { nuvem = R.dados; nuvemT = data[0].atualizado_em; ultima = new Date(); return; }
+        if (!user) return;
+        await lerNuvem();
+        if (poeLocal(J.juntar(nuvem, local()))) refresca();
+      }
+    }
+    let aEnviar = null;
+    function enviar() {
+      if (!sb || !user) return Promise.resolve();
+      return (aEnviar = aEnviar || enviarJa().finally(() => { aEnviar = null; }));
     }
     function agendar(k) { if (!user || NAO_SINC.has(k)) return; clearTimeout(timer); timer = setTimeout(() => enviar().catch(() => {}), 4000); }
     let creditos = { explicador: 0, correcao: 0 };
@@ -217,15 +250,19 @@
       if (error) { let code = "indisponivel"; try { code = (await error.context.json()).error || code; } catch (e) { /* sem corpo */ } throw { code }; }
     }
     async function meuConvite() { await cliente(); if (!user) return null; const { data, error } = await sb.rpc("convite_meu"); if (error) throw error; return data; }
-    /* devolve true se trouxe da nuvem um progresso maior (a página tem de recarregar) */
+    /* devolve true se a conta trouxe coisas que este aparelho ainda não tinha (a página tem de as mostrar) */
     async function sincronizar() {
-      const { data } = await sb.from("progresso").select("dados").eq("user_id", user.id).maybeSingle();
-      const nuvem = (data && data.dados) || {}, loc = local();
-      if (Object.keys(nuvem).length && xpDe(nuvem) > xpDe(loc)) {
-        for (const [k, v] of Object.entries(nuvem)) if (!NAO_SINC.has(k) && typeof v === "string") { try { localStorage.setItem("n20:" + k, v); } catch (e) { /* cheio */ } }
-        ultima = new Date(); return true;
+      await lerNuvem();
+      const de = store.get("_de", null);
+      if (de && de !== user.id) { /* neste navegador estava o progresso de outra conta: não se mistura */
+        Object.keys(local()).forEach((k) => { try { localStorage.removeItem("n20:" + k); } catch (e) { /* segue */ } });
+        for (const [k, v] of Object.entries(nuvem)) if (!NAO_SINC.has(k) && typeof v === "string") lsSet(k, v);
+        lsSet("_de", JSON.stringify(user.id)); ultima = new Date(); return true;
       }
-      await enviar(); return false;
+      lsSet("_de", JSON.stringify(user.id));
+      const R = J.juntar(nuvem, local()), mudou = poeLocal(R);
+      if (R.paraLa.length || !nuvemT) await enviar(); else ultima = new Date();
+      return mudou;
     }
     async function depoisDeEntrar() {
       await perfilEPlano();
@@ -257,8 +294,10 @@
         }
         if (!user) { if (retirarAcessoConta()) route(); return; }
         const antes = unlocked();
-        if (await depoisDeEntrar()) { aRecarregar = true; if (voltouGoogle === true) ssSet("n20:google-ok", "1"); location.reload(); return; }
-        if (unlocked() !== antes || (chegou && /^(inicio|plano|estudar|exercicios|erros|revisao|treino)$/.test(currentView) && Object.keys(st.res).some((k) => k.startsWith("previsto-")))) route(); else { chipConta(); refreshReviews(); renderPromo(); }
+        const novo = await depoisDeEntrar();
+        if (novo && Date.now() - (+ssGet("n20:sinc") || 0) > 20000) { ssSet("n20:sinc", String(Date.now())); aRecarregar = true; if (voltouGoogle === true) ssSet("n20:google-ok", "1"); location.reload(); return; }
+        if (novo) refresca();
+        if (novo || unlocked() !== antes || (chegou && /^(inicio|plano|estudar|exercicios|erros|revisao|treino)$/.test(currentView) && Object.keys(st.res).some((k) => k.startsWith("previsto-")))) route(); else { chipConta(); refreshReviews(); renderPromo(); if (currentView === "ranking") route(); }
       } catch (e) { /* sem rede: continua com o que está no navegador */ }
     }
     async function pedirCodigo(email) {
@@ -296,29 +335,70 @@
       }
       return false;
     }
+    /* pergunta à conta se o plano já abriu; se a rede não responder em 4 s, deixa seguir */
+    async function pagouEntretanto(parte, plus) {
+      const antes = { tudo: pagoTudo(), plus: !!(perfil && perfil.plus), partes: MODS.filter((m) => modAtivo(m.id)).length };
+      try { await Promise.race([perfilEPlano(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { return false; }
+      return plus ? !antes.plus && !!(perfil && perfil.plus) : parte ? MODS.filter((m) => modAtivo(m.id)).length > antes.partes : !antes.tudo && pagoTudo();
+    }
     async function sair() {
       try { await enviar(); } catch (e) { /* segue */ }
       if (sb) await sb.auth.signOut().catch(() => {});
-      user = null; perfil = null; dono = sabeDono = false; store.set("dono", false); store.set("plus", false);
+      user = null; perfil = null; nuvem = nuvemT = null; dono = sabeDono = false; store.set("dono", false); store.set("plus", false);
       if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); }
     }
-    async function ia(mode, messages) {
+    /* pedidos à IA com rede fraca: cada pedido leva uma impressão digital do que se enviou. Se a resposta não chega, a app volta a
+       perguntar por ela com a mesma impressão e o servidor devolve a que já fez, sem gastar outra correção (função «ia») */
+    const IA_MAX = { explicador: 75e3, foto: 120e3, correcao: 150e3 };
+    const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const comRede = (ms) => (navigator.onLine !== false ? Promise.resolve() : new Promise((ok) => {
+      const fim = () => { clearTimeout(r); window.removeEventListener("online", fim); ok(); }, r = setTimeout(fim, ms); window.addEventListener("online", fim);
+    }));
+    async function impressao(o) {
+      try { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(user.id + JSON.stringify(o))); return Array.from(new Uint8Array(h), (x) => x.toString(16).padStart(2, "0")).join(""); } catch (e) { return ""; }
+    }
+    const avisaIA = (estado) => { try { window.dispatchEvent(new CustomEvent("n20-ia", { detail: estado })); } catch (e) { /* segue */ } };
+    async function chamaIA(body) { /* { ok: dados } · { erro, lim } do servidor · { rede: true } se nem chegou resposta */
+      const { data, error } = await sb.functions.invoke("ia", { body });
+      if (!error) return { ok: data || {} };
+      let j = null; try { j = await error.context.json(); } catch (e) { /* sem corpo */ }
+      if (j && j.error) return { erro: j.error, lim: j.limite || null };
+      return error.context && error.context.status ? { erro: "indisponivel" } : { rede: true };
+    }
+    async function pedeIA(corpo) {
       await cliente();
-      const { data, error } = await sb.functions.invoke("ia", { body: { mode, messages } });
-      if (creditos.explicador || creditos.correcao) lerCreditos();
-      if (error) {
-        let code = "indisponivel", lim = null;
-        try { const j = await error.context.json(); code = j.error || code; lim = j.limite || null; } catch (e) { /* sem corpo */ }
-        throw { code, lim };
+      const pedido = await impressao(corpo), fim = Date.now() + (IA_MAX[corpo.mode] || 9e4), falta = () => fim - Date.now();
+      let envio = null, envios = 0, volta = 0, nao = 0;
+      const envia = () => { envios += 1; nao = 0; const e = { r: null }; e.p = chamaIA(Object.assign({}, corpo, pedido ? { pedido } : {})).catch(() => ({ rede: true })).then((r) => { e.r = r; return r; }); return e; };
+      envio = envia();
+      while (falta() > 0) {
+        await Promise.race([envio.p, espera(Math.min(volta ? 8e3 : 2e4, falta()))]);
+        volta += 1;
+        let r = envio.r;
+        if (r && r.ok) return r.ok;
+        if (r && r.erro && r.erro !== "a_fazer") throw { code: r.erro, lim: r.lim };
+        if (!pedido) { if (r && r.rede) throw { code: "rede" }; avisaIA("lento"); continue; }
+        /* ainda nada: ou demora, ou a resposta perdeu-se pelo caminho */
+        avisaIA(navigator.onLine === false || (r && r.rede) ? "semrede" : "lento");
+        await comRede(Math.max(0, falta()));
+        const v = await Promise.race([chamaIA({ mode: corpo.mode, pedido, ver: true }).catch(() => ({ rede: true })), espera(12e3).then(() => ({ rede: true }))]);
+        if (v.ok && typeof v.ok.text === "string") return v.ok;
+        if (envio.r && envio.r.ok) return envio.r.ok;
+        if (v.erro === "sem_texto") throw { code: "sem_texto" };
+        if (v.erro === "nao_ha") nao += 1;
+        const perdido = envio.r ? envio.r.rede || envio.r.erro === "a_fazer" : corpo.mode !== "foto" && nao > 1; /* uma fotografia pode demorar a subir: só se repete se falhou */
+        if (v.erro === "nao_ha" && perdido && envios < 4) envio = envia(); /* o pedido não chegou lá: vai outra vez */
+        else if (envio.r) await espera(Math.min(3e3, Math.max(0, falta())));
       }
-      return (data && data.text) || "";
+      throw { code: "rede" };
+    }
+    async function ia(mode, messages) {
+      const r = await pedeIA({ mode, messages });
+      if (creditos.explicador || creditos.correcao) lerCreditos();
+      return r.text || "";
     }
     async function foto(image) {
-      await cliente();
-      const { data, error } = await sb.functions.invoke("ia", { body: { mode: "foto", image } });
-      lerCreditos();
-      if (error) { let code = "indisponivel"; try { code = (await error.context.json()).error || code; } catch (e) { /* sem corpo */ } throw { code }; }
-      return (data && data.text) || "";
+      try { return (await pedeIA({ mode: "foto", image })).text || ""; } finally { lerCreditos(); }
     }
     async function lead(d) {
       await cliente();
@@ -337,7 +417,7 @@
       const { error } = await sb.functions.invoke("apagar-conta", { method: "POST" });
       if (error) throw error;
       await sb.auth.signOut().catch(() => {});
-      user = null; perfil = null; dono = sabeDono = false; store.set("dono", false); store.set("plus", false);
+      user = null; perfil = null; nuvem = nuvemT = null; try { localStorage.removeItem("n20:_de"); } catch (e) { /* segue */ } dono = sabeDono = false; store.set("dono", false); store.set("plus", false);
       if (store.get("unlockedConta", false)) { st.unlocked = false; store.set("unlocked", false); store.set("unlockedConta", false); }
     }
     /* ranking semanal: só alcunha, escola e XP da semana (quem aderiu) */
@@ -349,11 +429,28 @@
     }
     async function rankSair() { if (!user) return; await cliente(); await sb.from("ranking_semana").delete().eq("user_id", user.id); }
     window.addEventListener("pagehide", () => { if (user) enviar().catch(() => {}); });
-    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, buscar, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar,
+    /* quem volta à app passado um bocado vê logo o que fez no outro aparelho */
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !user || !nuvem || !ultima || Date.now() - ultima < 3e5) return;
+      sincronizar().then((novo) => { if (!novo) return; refresca(); if (/^(inicio|estudar|plano)$/.test(currentView) && !camadas.length) route(); }).catch(() => {});
+    });
+    return { on, ia, foto, lerCreditos, creditos: (k) => (user && creditos[k]) || 0, lead, avaliar, rpc, usarConvite, ativarTeste, meuConvite, conviteEmail, rankEnviar, rankSair, contador, arranque, buscar, verificarPagamento, pedirCodigo, confirmarCodigo, entrarGoogle, sair, apagar, agendar, enviar, pagouEntretanto, anota: (k, v) => { if (!NAO_SINC.has(k)) notas.anota(k, v); }, lembra: () => notas.lembra(),
       get voltouGoogle() { return voltouGoogle; },
       get user() { return user; }, get perfil() { return perfil; }, get dono() { return dono; }, get aRecarregar() { return aRecarregar; }, get naoDono() { return sabeDono && !dono; }, get ultima() { return ultima; } };
   })();
-  { const set0 = store.set; store.set = (k, v) => { set0(k, v); CONTA.agendar(k); }; }
+  { const set0 = store.set; store.set = (k, v) => { CONTA.anota(k, v); set0(k, v); CONTA.agendar(k); }; }
+  /* chegou progresso do outro aparelho com a app aberta: a memória passa a ter o mesmo que ficou guardado */
+  const aoRefrescar = [];
+  function refresca() {
+    const por = store.get("drafts", {}), meus = {};
+    clearTimeout(draftT); for (const k in st.drafts) if (st.drafts[k] !== rascunhos[k]) meus[k] = st.drafts[k]; /* o que se está a escrever agora fica como está */
+    st.studied = new Set(store.get("studied", [])); st.res = store.get("res", {}); st.xp = store.get("xp", 0); st.days = store.get("days", []); st.awarded = new Set(store.get("awarded", []));
+    st.simHist = store.get("simHist", {}); st.g3 = store.get("g3", []); st.planDone = store.get("planDone", {}); st.fixed = store.get("fixed", 0); st.plano = store.get("plano", null);
+    st.drafts = Object.assign({}, por, meus); rascunhos = por;
+    CONTA.lembra(); aoRefrescar.forEach((f) => f());
+    if (Object.keys(meus).length) store.set("drafts", st.drafts);
+    renderXpChip();
+  }
   if (CONTA.on && st.unlocked && !store.get("unlockedConta", false) && !(C.ACCESS_CODE_HASHES || []).length) { st.unlocked = false; store.set("unlocked", false); }
   AI.usar(async (mode, messages) => { if (!CONTA.user) throw { code: "login" }; return CONTA.ia(mode, messages); });
   /* IA no site precisa de conta: devolve true se teve de pedir login */
@@ -366,8 +463,19 @@
       return tipo === "correcao" ? `Chegaste às ${e.lim || 10} correções de hoje. Amanhã há mais, ou compra um pack de IA.` : `Chegaste às ${e.lim || 40} perguntas de hoje. Amanhã há mais, ou compra um pack de IA.`;
     }
     if (e && e.code === "rate_limited") return "Muitos pedidos seguidos. Tenta dentro de um minuto.";
+    if (e && e.code === "rede") return tipo === "correcao" ? "A ligação falhou antes de a correção chegar. A tua resposta está guardada: quando tiveres rede, tenta outra vez. Não gastas outra correção." : "A ligação falhou antes de a resposta chegar. Quando tiveres rede, pergunta outra vez. Não gastas outra pergunta.";
     return null;
   };
+  /* enquanto se espera pela IA: se demora ou se a rede cai, diz-se */
+  window.addEventListener("n20-ia", (ev) => {
+    const tx = ev.detail === "semrede" ? "Ficaste sem rede. Não feches a página: assim que ela voltar, continuo." : "Está a demorar mais do que o costume. Não feches a página.";
+    $$(".typing, .foto-l b").forEach((e) => {
+      if (e.matches(".foto-l b") && !/^A ler/.test(e.textContent)) return;
+      const c = e.closest(".fb, .foto-l, .msg, .ex-ia") || e.parentElement; if (!c) return;
+      let n = $(".ia-espera", c); if (!n) { n = document.createElement("small"); n.className = "ia-espera"; n.setAttribute("role", "status"); (c.matches(".foto-l") ? c.lastElementChild : c).appendChild(n); }
+      n.textContent = tx;
+    });
+  });
 
   /* pack de IA: mesmo esquema do plano (id e email da conta vão para o webhook) */
   function packHref() {
@@ -772,7 +880,7 @@
     const set = new Set(st.days);
     let n = 0;
     const d = new Date();
-    const k = (x) => x.toISOString().slice(0, 10);
+    const k = diaDe;
     if (!set.has(k(d))) d.setDate(d.getDate() - 1);
     /* «congelamento»: um dia falhado por cada 7 seguidos não quebra a sequência */
     let gelo = -99;
@@ -1040,7 +1148,7 @@
       return;
     }
     const m = { codigo: "Esse código de convite não existe. Confirma o link com o teu amigo.", proprio: "Esse é o teu próprio link: envia-o a um amigo e ganham os dois.", usado: "Já usaste um convite nesta conta.", completo: "Já tens o plano Completo. Partilha o teu link com amigos!", antiga: "Este convite já não pode ser usado nesta conta.", troca: "Não dá para trocar convites com quem te convidou. Convida outro amigo!", rede: "Não foi possível ativar o convite agora. Tenta outra vez mais tarde." }[r.erro];
-    const mt = r.teste ? { usado: "Já usaste o teste grátis (ou um convite) nesta conta. Para manteres tudo, vê o plano Completo.", completo: "Já tens o plano Completo!", rede: "Não foi possível ativar o teste agora. Tenta outra vez daqui a pouco.", sessao: "Entra na tua conta para ativar o teste." }[r.erro] : null;
+    const mt = r.teste ? { usado: "Já usaste os 7 dias grátis (ou um convite) com este email. Para teres tudo, vê o plano Completo.", completo: "Já tens o plano Completo!", rede: "Não foi possível ativar o teste agora. Tenta outra vez daqui a pouco.", sessao: "Entra na tua conta para ativar o teste." }[r.erro] : null;
     if (mt) { toast(`<span class="tl">${lince()}</span><div><b>Teste grátis</b><span>${mt}</span></div>`, 7000); return; }
     if (m) toast(`<span class="tl">${lince()}</span><div><b>Convite</b><span>${m}</span></div>`, 7000);
   }
@@ -1079,7 +1187,7 @@
 
   /* ---------- incentivos: faixa de lançamento e aviso de embalo ---------- */
   let promoInt = null;
-  const hojeISO = () => new Date().toISOString().slice(0, 10);
+  const hojeISO = today;
   /* dias que faltam do teste grátis / convite (null se não houver um a decorrer ou se já pagou) */
   function diasTeste() {
     if (!convAtivo()) return null;
@@ -1520,9 +1628,10 @@
       const c = e && e.code;
       if (c === "plus" || c === "limite") { slot.innerHTML = ""; if (C.PACK_LINK) openPackFoto(c === "limite"); else abrirPlus("foto"); }
       else if (c === "login") { slot.innerHTML = ""; openLogin("ia"); }
-      else slot.innerHTML = `<div class="fb info">${c === "sem_texto" ? "Não consegui ler texto nesta fotografia. Tenta com mais luz, a folha direita e a ocupar o ecrã todo. Esta tentativa não contou." : c === "ilegiveis" ? "Hoje já houve muitas fotografias que não consegui ler. Tenta amanhã com mais luz, ou escreve a resposta." : c === "formato" ? "Não consegui abrir esta imagem. Tenta com uma fotografia em JPG ou PNG." : c === "rate_limited" ? "Muitos pedidos seguidos. Tenta dentro de um minuto." : "Não foi possível ler a fotografia agora. Tenta de novo ou escreve a resposta."}</div>`;
+      else slot.innerHTML = `<div class="fb info">${c === "rede" ? "A ligação falhou antes de eu acabar de ler. Quando tiveres rede, junta a fotografia outra vez. Não gastas outra." : c === "sem_texto" ? "Não consegui ler texto nesta fotografia. Tenta com mais luz, a folha direita e a ocupar o ecrã todo. Esta tentativa não contou." : c === "ilegiveis" ? "Hoje já houve muitas fotografias que não consegui ler. Tenta amanhã com mais luz, ou escreve a resposta." : c === "formato" ? "Não consegui abrir esta imagem. Tenta com uma fotografia em JPG ou PNG." : c === "rate_limited" ? "Muitos pedidos seguidos. Tenta dentro de um minuto." : "Não foi possível ler a fotografia agora. Tenta de novo ou escreve a resposta."}</div>`;
     } finally { lbs.forEach((b) => b.classList.remove("a-ler")); }
   }
+  const RESP_MAX = 5600; /* letras: acima disto o pedido à IA ficava cortado */
   async function aiFix(el, key) {
     let { item } = ITEMS.get(key);
     const auto = !!item.auto;
@@ -1530,6 +1639,7 @@
     const slot = $(".ai-slot", el);
     const n = wordCount(answer);
     if (n < (item.ficha || auto ? 2 : 5)) { slot.innerHTML = `<div class="fb info">Escreve primeiro a tua resposta.</div>`; return; }
+    if (answer.length > RESP_MAX) { slot.innerHTML = `<div class="fb info">A tua resposta tem ${n} palavras e o Lince só consegue ler cerca de 900 de cada vez. No exame, o texto mais longo vai até 350. Corta-a e pede outra vez.</div>`; return; }
     if (!canUse("correcao")) { openPaywall(store.get("tentativas", {})[key] ? "subir" : "correcao"); return; }
     if (precisaLoginIA()) return;
     const btn = $('[data-act="ai-fix"]', el), bts = $$('[data-act="ai-fix"]', el);
@@ -3116,6 +3226,7 @@
     clearTimeout(rankTimer);
     rankTimer = setTimeout(() => { const r = store.get("rankXP", { semana: semanaK(), xp: 0 }); if (r.semana === semanaK()) CONTA.rankEnviar({ semana: r.semana, xp: r.xp, nome: eu.nome, escola: eu.escola }).catch(() => {}); }, ja ? 0 : 5000);
   }
+  const inicial = (x) => (Array.from(String(x || "").trim())[0] || "?").toUpperCase(); /* um emoji conta como uma letra */
   async function renderRanking() {
     const eu = store.get("rankEu", null), r = store.get("rankXP", { semana: semanaK(), xp: 0 });
     const meuXP = r.semana === semanaK() ? r.xp : 0;
@@ -3146,8 +3257,8 @@
       const top = d.top || [], pod = top.slice(0, 3), resto = top.slice(3);
       const ord = [pod[1], pod[0], pod[2]];
       document.getElementById("rk-body").innerHTML = top.length ? `
-        <div class="rk-pod">${ord.map((p, i) => p ? `<div class="pd p${p.pos} ${p.eu ? "eu" : ""}"><span class="pd-av">${esc(p.nome.slice(0, 1).toUpperCase())}</span><b>${esc(p.nome)}</b><small>${p.xp} XP</small><div class="pd-col"><span>${p.pos}</span></div></div>` : `<div class="pd vazio"></div>`).join("")}</div>
-        ${resto.length ? `<ol class="rk-list">${resto.map((p) => `<li class="${p.eu ? "eu" : ""}"><span class="rk-pos">#${p.pos}</span><span class="pd-av sm">${esc(p.nome.slice(0, 1).toUpperCase())}</span><span class="rk-n"><b>${esc(p.nome)}</b>${p.escola ? `<small>${esc(p.escola)}</small>` : ""}</span><span class="rk-xp">${p.xp} XP</span></li>`).join("")}</ol>` : ""}
+        <div class="rk-pod">${ord.map((p, i) => p ? `<div class="pd p${p.pos} ${p.eu ? "eu" : ""}"><span class="pd-av">${esc(inicial(p.nome))}</span><b>${esc(p.nome)}</b><small>${p.xp} XP</small><div class="pd-col"><span>${p.pos}</span></div></div>` : `<div class="pd vazio"></div>`).join("")}</div>
+        ${resto.length ? `<ol class="rk-list">${resto.map((p) => `<li class="${p.eu ? "eu" : ""}"><span class="rk-pos">#${p.pos}</span><span class="pd-av sm">${esc(inicial(p.nome))}</span><span class="rk-n"><b>${esc(p.nome)}</b>${p.escola ? `<small>${esc(p.escola)}</small>` : ""}</span><span class="rk-xp">${p.xp} XP</span></li>`).join("")}</ol>` : ""}
         <div class="rk-eu">${d.eu ? `Estás em <b>#${d.eu.pos}</b> de ${d.total} com <b>${d.eu.xp} XP</b>.` : "Ainda não tens XP esta semana: faz o desafio do dia para entrares."} <a class="btn btn-primary btn-sm" href="#desafio">${ic("bolt")} Ganhar XP agora</a></div>`
         : `<div class="empty">${lince()}<span>Ainda ninguém pontuou esta semana${filtro === "escola" ? " na tua escola" : ""}. Faz o desafio do dia e fica em 1.º lugar!</span><a class="btn btn-primary btn-sm" href="#desafio">Fazer o desafio</a></div>`;
     } catch (e) { const b = document.getElementById("rk-body"); if (b) b.innerHTML = `<div class="empty"><span>Não foi possível carregar o ranking. Tenta outra vez daqui a pouco.</span></div>`; }
@@ -3157,7 +3268,7 @@
     ev.preventDefault();
     const nome = f.elements.nome.value.trim().replace(/\s+/g, " "), escola = f.elements.escola.value.trim().replace(/\s+/g, " ");
     const msg = f.querySelector(".rk-msg");
-    if (nome.length < 2) { msg.textContent = "A alcunha precisa de pelo menos 2 letras."; return; }
+    if (Array.from(nome).length < 2) { msg.textContent = "A alcunha precisa de pelo menos 2 letras."; return; }
     if (/@|\d{6,}/.test(nome)) { msg.textContent = "Não uses emails nem números de telefone na alcunha."; return; }
     store.set("rankEu", { nome, escola: escola || null });
     GC.event("ranking-entrou");
@@ -3206,8 +3317,8 @@
     vozAtiva = r; btn.setAttribute("aria-pressed", "true"); btn.lastChild.textContent = " A ouvir… toca para parar";
     r.onresult = (ev) => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) { const t = ev.results[i][0].transcript.trim(); ta.value = (ta.value ? ta.value.replace(/\s*$/, " ") : "") + t; ta.dispatchEvent(new Event("input", { bubbles: true })); } };
     r.onend = () => { vozAtiva = null; btn.setAttribute("aria-pressed", "false"); btn.lastChild.textContent = " Ditar resposta"; };
-    r.onerror = () => r.stop();
-    r.start();
+    r.onerror = (e) => { if (e && /not-allowed|service-not-allowed|audio-capture/.test(e.error || "")) toast(`<span class="tl">${lince()}</span><div><b>Não consigo ouvir-te</b><span>O microfone está bloqueado. Autoriza-o nas definições do navegador ou escreve a resposta.</span></div>`, 6000); r.stop(); };
+    try { r.start(); } catch (e) { r.onend(); }
   }
 
   /* ============================================================
@@ -3612,12 +3723,12 @@
       <section id="privacidade"><h2>8. Privacidade</h2>
         <p>Responsável pelo tratamento dos dados: ${falta(V.NOME)}${C.CONTACTO_EMAIL ? ` (${esc(C.CONTACTO_EMAIL)})` : ""}.</p>
         <ul>
-          ${CONTA.on ? `<li><b>Conta</b> (opcional no plano grátis, necessária para comprar): guardamos o teu email, o plano que tens e o teu progresso de estudo (respostas, XP, plano de estudo), para os teres em qualquer dispositivo. Os dados ficam no Supabase, em servidores na União Europeia (Irlanda). Guardamo-los até apagares a conta, o que podes fazer a qualquer momento em «A minha conta».</li>
+          ${CONTA.on ? `<li><b>Conta</b> (opcional no plano grátis, necessária para comprar): guardamos o teu email, o plano que tens e o teu progresso de estudo (respostas, XP, plano de estudo), para os teres em qualquer dispositivo. Os dados ficam no Supabase, em servidores na União Europeia (Irlanda). Guardamo-los até apagares a conta, o que podes fazer a qualquer momento em «A minha conta». Depois fica só, durante um ano, uma impressão digital do teu email (um código que não mostra qual era), para os 7 dias grátis não se repetirem.</li>
           <li><b>Progresso sem conta</b>: fica guardado só no teu navegador. Não o recebemos.</li>
           <li><b>Avaliações</b>: se deixares uma avaliação, a nota, o comentário e o nome que escolheres ficam visíveis no site. Podes editá-la, e ela é apagada se apagares a conta.</li>` : `<li><b>Progresso de estudo</b> (respostas, XP, plano): fica guardado só no teu navegador. Não o recebemos.</li>`}
           <li><b>Email para dicas</b>: só se o deixares, com o teu consentimento. Usamo-lo para te enviar dicas e avisos sobre o exame. Guardamo-lo até cancelares.</li>
           <li><b>Compra</b>: nome, email e dados do pagamento são tratados pela Stripe e por nós para ativar o acesso e emitir a fatura (obrigação legal). As faturas são guardadas durante o prazo legal.</li>
-          <li><b>Perguntas, textos e fotografias de respostas</b>: são enviados a um fornecedor de inteligência artificial (Anthropic) só para gerar a resposta. Não guardamos as fotografias. Não fotografes o teu nome nem outras pessoas.</li>
+          <li><b>Perguntas, textos e fotografias de respostas</b>: são enviados a um fornecedor de inteligência artificial (Anthropic) só para gerar a resposta. A resposta da IA fica guardada até 24 horas, para não a perderes se ficares sem rede. Não guardamos as fotografias. Não fotografes o teu nome nem outras pessoas.</li>
           ${C.GOATCOUNTER ? `<li><b>Estatísticas de visitas</b>: contamos as visitas e algumas ações (por exemplo, criar um plano) de forma anónima, com o GoatCounter. Não usamos cookies nem guardamos o teu IP.</li>` : ""}
           <li><b>Emails</b>: se criares conta ou fizeres uma compra, enviamos-te emails da conta (código de entrada, boas-vindas, confirmação de compra) e, se marcares um teste da escola, um lembrete antes do teste. Os emails são enviados pelo Resend (servidores na União Europeia). Podes deixar de receber lembretes no link que vem em cada um.</li>
           ${C.POSTHOG_KEY ? `<li><b>Melhorar a app</b>:usamos o PostHog (servidores na União Europeia) para perceber como a app é usada: que páginas abres, onde clicas e onde desistes, incluindo gravações anónimas do ecrã em que o que escreves fica escondido. Não usa cookies nem guarda nada no teu dispositivo, e não liga estes dados ao teu nome ou email.</li>` : ""}
@@ -4416,6 +4527,7 @@
     Object.entries(st.res).forEach(([k, r]) => { const e = idx0.get(k); if (e && r && typeof r.ok === "boolean" && AUTO.includes(e.item.tipo)) st.srs[k] = r.ok ? [1, addDias(today(), 3)] : [0, today()]; });
     if (Object.keys(st.srs).length) store.set("srs", st.srs);
   }
+  aoRefrescar.push(() => { st.srs = store.get("srs", st.srs); });
   function srsUpdate(key, ok) {
     const e = itemIndex().get(key);
     if (!e || !AUTO.includes(e.item.tipo)) return;
@@ -4507,8 +4619,10 @@
       QZ = { kind, d: s.d, keys: desafioKeys(s.d), i: s.res.length, res: s.res.slice(), t0: s.t0 };
       GC.event("desafio-comecar");
     } else if (kind === "diag") {
-      QZ = { kind, keys: diagKeys(), i: 0, res: [], t0: Date.now() };
-      GC.event("diag-comecar");
+      const m = diagMeio();
+      QZ = m ? { kind, keys: m.keys, i: Math.min(m.res.length, m.keys.length - 1), res: m.res.slice(), t0: m.t0 } : { kind, keys: diagKeys(), i: 0, res: [], t0: Date.now() };
+      GC.event(m ? "diag-continuar" : "diag-comecar");
+      if (m && m.res.length >= m.keys.length) { QZ.answered = true; qzNext(); return; } /* só faltava ver o resultado */
     } else {
       const keys = srsDue().slice(0, 10);
       if (!keys.length) return;
@@ -4521,6 +4635,8 @@
 
   /* ---------- diagnóstico de 2 minutos: 1 pergunta de exame por cada tema que mais sai ---------- */
   const DIAG_TEMAS = ["funcoes-sintaticas", "pessoa-ortonimo", "oracoes", "heteronimos", "recursos-expressivos", "os-maias", "coesao", "lusiadas"];
+  /* diagnóstico deixado a meio hoje (o telemóvel fecha páginas quando se muda de app) */
+  const diagMeio = () => { const m = store.get("diagMeio", null), idx = itemIndex(); return m && m.d === today() && Array.isArray(m.res) && m.res.length && Array.isArray(m.keys) && m.keys.every((k) => idx.has(k)) ? m : null; };
   function diagKeys() {
     const idx = itemIndex(), r = rng(Date.now() % 1e9), out = [];
     DIAG_TEMAS.forEach((id) => {
@@ -4656,7 +4772,7 @@
         <div class="card des-intro rv">${lince("des-l")}
           <div class="des-facts"><div><b>8</b><span>perguntas</span></div><div><b>2 min</b><span>em média</span></div><div><b>0 €</b><span>sem conta</span></div></div>
           <p class="muted" style="font-weight:700;margin:0">Funções sintáticas, orações, Pessoa, Os Maias, Os Lusíadas e mais: os temas das provas de 2020 a 2026.</p>
-          <button class="btn btn-primary btn-shine" type="button" data-act="qz-start" data-k="diag">${ic("target")} Começar o diagnóstico</button>
+          <button class="btn btn-primary btn-shine" type="button" data-act="qz-start" data-k="diag">${ic("target")} ${diagMeio() ? `Continuar: já fizeste ${diagMeio().res.length} de ${diagMeio().keys.length}` : "Começar o diagnóstico"}</button>
         </div></div>`;
       return;
     }
@@ -4713,6 +4829,7 @@
     srsUpdate(orig, ok);
     QZ.res.push(ok); QZ.answered = true;
     if (QZ.kind === "desafio") { const s = desHoje(); if (s) { s.res = QZ.res.slice(); store.set("desafio", s); } }
+    if (QZ.kind === "diag") store.set("diagMeio", { d: today(), keys: QZ.keys, res: QZ.res.slice(), t0: QZ.t0 });
     const last = QZ.i === QZ.keys.length - 1;
     const nx = document.getElementById("qz-next");
     if (nx) { nx.innerHTML = `<button class="btn btn-primary" type="button" data-act="qz-next">${last ? "Ver resultado" : "Seguinte"} ${ic("arrow")}</button>`; const b = $("button", nx); if (b) b.focus({ preventScroll: true }); }
@@ -4729,7 +4846,7 @@
       GC.event("desafio-fim");
       renderDesafio(true);
     } else if (kind === "diag") {
-      store.set("diag", { d: today(), keys: ultimoQZ, res, seg });
+      store.set("diag", { d: today(), keys: ultimoQZ, res, seg }); store.set("diagMeio", null);
       GC.event("diag-fim");
       if (location.hash !== "#diagnostico") history.replaceState(null, "", "#diagnostico");
       renderDiagnostico(true);
@@ -4903,6 +5020,7 @@
   const badgesGanhas = () => BADGES.filter((b) => { try { return b[4](); } catch (e) { return false; } }).map((b) => b[0]);
   let badgesVistas = store.get("badges", null);
   if (!badgesVistas) { badgesVistas = badgesGanhas(); store.set("badges", badgesVistas); }
+  aoRefrescar.push(() => { badgesVistas = store.get("badges", badgesVistas); });
   let badgeT = null;
   function checkBadges() {
     clearTimeout(badgeT);
@@ -5330,6 +5448,17 @@
       ssSet("n20:quer-plus", buy.hasAttribute("data-plus") ? "1" : "");
       guardaPartes(); buy.href = payHref(lk, !!modC || lk === C.PLUS_SUBIR_LINK);
       AOVIVO.checkout(cod());
+      /* já tinha aberto o pagamento há pouco e voltou atrás: antes de o abrir outra vez, confirma que ainda não pagou */
+      if (CONTA.user && Date.now() - (+ssGet("n20:foi-pagar") || 0) < 36e5) {
+        ev.preventDefault(); const h = buy.href; buy.classList.add("a-ver");
+        CONTA.pagouEntretanto(!!modC, buy.hasAttribute("data-plus")).then((ja) => {
+          buy.classList.remove("a-ver");
+          if (ja) { ssSet("n20:foi-pagar", ""); toast(`<span class="tl">${lince()}</span><div><b>Já está pago</b><span>O pagamento que fizeste há pouco já entrou. Não precisas de pagar outra vez.</span></div>`, 7000); route(); return; }
+          ssSet("n20:foi-pagar", String(Date.now())); location.href = h;
+        });
+        return;
+      }
+      ssSet("n20:foi-pagar", String(Date.now()));
     }
     if (ev.target.closest("a[data-pack]")) AOVIVO.pack();
     const jump = ev.target.closest("[data-jump]");
@@ -5776,7 +5905,7 @@
       ssSet("n20:google-ok", "");
       if (!ssGet("n20:conv-msg")) toast(`<span class="tl">${lince()}</span><div><b>Sessão iniciada</b><span>O teu progresso fica guardado na conta.</span></div>`, 5000);
     } else if (CONTA.voltouGoogle === "erro") toast(`<span class="tl">${lince()}</span><div><b>Não foi possível entrar com a Google</b><span>Tenta outra vez ou usa o código por email.</span></div>`);
-  }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); topoSet(); leadPop(); menuExt(); });
+  }).then(regressoPagamento).catch(() => {}).then(() => { lerConviteURL(); mostrarConvMsg(); avisoFimConvite(); sideSet(currentView); leadPop(); menuExt(); });
   { const pp = new URLSearchParams(location.search).get("p"); if (pp) usarParceiro(pp.slice(0, 40), false); }
   { const cod = new URLSearchParams(location.search).get("codigo"); if (cod) abrirCodigo(cod.slice(0, 40)); }
   initReviews();
