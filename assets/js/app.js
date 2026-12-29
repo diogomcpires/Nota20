@@ -1614,6 +1614,8 @@
     }
     throw { code: "grande" };
   }
+  /* a caixa fica do tamanho do texto, para no telemóvel não haver uma caixa a rolar dentro da página; escondida não se consegue medir (dava 6 px) */
+  const ajustaTA = (ta) => { if (!ta || !ta.offsetParent) return; ta.style.height = "auto"; ta.style.height = Math.min(1600, ta.scrollHeight + 6) + "px"; };
   async function lerFoto(input, dada) {
     const file = dada || (input.files && input.files[0]); input.value = "";
     if (!file) return;
@@ -1630,11 +1632,12 @@
       const antes = nova || (ja && !pag) ? "" : ta.value.trim();
       if (ja && !nova && !pag) { const T = store.get("tentativas", {}); delete T[JA]; store.set("tentativas", T); store.set("fotoJaT", ""); } /* folha nova: não se compara com a anterior */
       ta.value = antes ? antes + "\n\n" + t : t;
-      ta.dispatchEvent(new Event("input", { bubbles: true })); ta.style.height = "auto"; ta.style.height = Math.min(640, ta.scrollHeight + 6) + "px";
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      if (ja) $(".fj-txt", q).hidden = false;
+      ajustaTA(ta);
       const ou = $(".fl-ou", q); if (ou) ou.textContent = "O que o Lince leu";
       const duv = (t.match(/\[\?\]/g) || []).length;
       if (ja) {
-        const tx = $(".fj-txt", q); tx.hidden = false;
         /* se quase não deu para ler, vale mais confirmar do que gastar uma correção */
         if (!(duv > 3 && duv > wordCount(t) * 0.08)) {
           slot.innerHTML = `<div class="foto-l ok ph-no-capture"><span class="foto-im"><img src="${im.url}" alt="Fotografia da tua folha"></span><div><b>Já li a tua folha</b><span>${wordCount(t)} palavras${duv ? `, ${duv === 1 ? "uma que não percebi" : `${duv} que não percebi`} (marcada com [?])` : ""}. O texto está em baixo.</span></div></div>`;
@@ -2130,6 +2133,7 @@
     });
     if (ot) ot.addEventListener("click", () => { store.set("fotoMeu", { ...meu, t: "" }); route(); });
     folhaLiga();
+    ajustaTA($(".fj-txt textarea", app));
     if (fotoPend && rapida) { const f = fotoPend, i = $(".fj input[data-foto]", app); fotoPend = null; if (i) lerFoto(i, f); }
   }
   function sobe(el, ate, dur) {
