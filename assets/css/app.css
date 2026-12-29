@@ -5,6 +5,12 @@
    «olho de lince» para o exame) e recompensas em cada acerto.
    Um só tema (claro), por escolha.
    ============================================================ */
+/* tipos de letra servidos pela própria app (licença OFL, em assets/fonts/OFL.txt): abrem sem esperar por outro site e funcionam sem internet */
+@font-face { font-family: "Bricolage Grotesque"; src: url(../fonts/bricolage.woff2) format("woff2"); font-weight: 500 800; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url(../fonts/figtree.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url(../fonts/figtree-italico.woff2) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url(../fonts/newsreader.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url(../fonts/newsreader-italico.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 :root {
   /* fundo azul (deixa de ser quase branco) e cartões brancos por cima */
   --bg: #e2ebff;

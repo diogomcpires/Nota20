@@ -476,7 +476,7 @@
       if (C.PACK_LINK) openPack(tipo, e.lim);
       return tipo === "correcao" ? `Chegaste às ${e.lim || 10} correções de hoje. Amanhã há mais, ou compra um pack de IA.` : `Chegaste às ${e.lim || 40} perguntas de hoje. Amanhã há mais, ou compra um pack de IA.`;
     }
-    if (e && e.code === "rate_limited") return "Muitos pedidos seguidos. Tenta dentro de um minuto.";
+    if (e && e.code === "rate_limited") return "Há muita gente a usar a IA neste momento. Tenta outra vez dentro de um minuto: este pedido não contou.";
     if (e && e.code === "rede") return tipo === "correcao" ? "A ligação falhou antes de a correção chegar. A tua resposta está guardada: quando tiveres rede, tenta outra vez. Não gastas outra correção." : "A ligação falhou antes de a resposta chegar. Quando tiveres rede, pergunta outra vez. Não gastas outra pergunta.";
     return null;
   };
@@ -632,7 +632,7 @@
   }
   const erroConta = (e) => {
     const c = (e && (e.code || e.error_code)) || "", m = String((e && e.message) || "");
-    if (c === "over_email_send_rate_limit" || /rate limit|429/i.test(m)) return "Foram pedidos muitos códigos. Espera uns minutos e tenta outra vez.";
+    if (c === "over_email_send_rate_limit" || /rate limit|429/i.test(m)) return "Não deu para enviar outro código agora. Espera um minuto e tenta outra vez, ou entra com o Google, que é na hora.";
     if (c === "email_address_not_authorized") return "Os emails de entrada ainda não estão ativos. Tenta mais tarde.";
     if (c === "otp_expired" || /expired|invalid/i.test(m)) return "Código errado ou expirado. Confirma ou pede um novo.";
     if (c === "email_address_invalid" || /invalid email/i.test(m)) return "Esse email não parece válido.";
@@ -4084,7 +4084,15 @@
       <p class="small muted" style="margin:8px 0 0">No iPhone: botão Partilhar e depois «Adicionar ao ecrã principal».</p></div>`;
   }
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !inFrame) {
-    window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => new Promise((r) => setTimeout(r, 4000))).then(async () => {
+        /* o que esta visita já trouxe fica guardado: a próxima abre logo, mesmo com rede fraca ou sem rede */
+        const c = await caches.open("nota20-v2"), o = location.origin + "/";
+        const L = performance.getEntriesByType("resource").map((r) => r.name).filter((x) => x.startsWith(o) && (/\?v=/.test(x) || /\.(woff2|png|jpe?g|webp|svg)$/.test(x)));
+        if (location.pathname === "/") L.unshift(o);
+        for (const x of new Set(L)) if (!(await c.match(x))) await c.add(x).catch(() => {});
+      }).catch(() => {});
+    });
   }
 
   /* ---------- Testes prontos (Nota20+) ----------
