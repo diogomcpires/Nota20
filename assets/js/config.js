@@ -21,10 +21,10 @@ window.N20_CONFIG = {
   PROMO_FIM: "2026-12-31T23:59:59",
   ACESSO_ATE: "ao fim da 2.ª fase dos exames de 2027",
 
-  /* Dia do exame (1.ª fase). Enquanto o calendário de 2027 não sair,
-     é uma estimativa e aparece como "data estimada". */
+  /* Dia do exame (1.ª fase). Oficial desde 15 de dezembro de 2026: Despacho n.º 15113-A/2026
+     (2.ª fase a 20 de julho; inscrições de 5 a 18 de março). */
   EXAME_DATA: "2027-06-16T09:30:00",
-  EXAME_DATA_OFICIAL: false,
+  EXAME_DATA_OFICIAL: true,
 
   /* Quem fez a app. Aparece na página inicial, para pais, preços e perguntas.
      Tem de ser verdade e tens de o conseguir provar se te pedirem. "" = não mostrar. */
