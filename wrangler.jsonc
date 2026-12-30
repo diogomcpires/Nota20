@@ -3,6 +3,8 @@
   "name": "nota20",
   "main": "cf/videos.js",
   "compatibility_date": "2026-12-01",
+  // só tem efeito quando os registos do domínio passam pelo Cloudflare (nuvem laranja); com a nuvem cinzenta, responde o GitHub Pages
+  "routes": [{ "pattern": "nota20app.pt/*", "zone_name": "nota20app.pt" }],
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
