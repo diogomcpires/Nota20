@@ -107,8 +107,8 @@ window.N20_EXTRAS = function (A) {
   }
   function envTilt() {
     const ev = document.getElementById("ev"); if (!ev || REDUCED || A.TOQUE) return;
-    const c = $(".ev-c", ev), z = ev.closest(".evp, .aq") || ev;
-    z.addEventListener("pointermove", (e) => { if (ev.classList.contains("abre")) return; const r = ev.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / innerWidth, y = (e.clientY - r.top - r.height / 2) / innerHeight; c.style.transform = `rotateX(${8 - y * 16}deg) rotateY(${-14 + x * 30}deg)`; });
+    const c = $(".ev-c", ev), z = ev.closest(".evp, .aq") || ev, k = z.matches(".aq") ? .45 : 1; /* à frente da gaveta inclina-se menos */
+    z.addEventListener("pointermove", (e) => { if (ev.classList.contains("abre")) return; const r = ev.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / innerWidth, y = (e.clientY - r.top - r.height / 2) / innerHeight; c.style.transform = `rotateX(${8 - y * 16 * k}deg) rotateY(${-14 + x * 30 * k}deg)`; });
     z.addEventListener("pointerleave", () => { c.style.transform = ""; });
   }
   function envEscolhe(i) {
@@ -149,29 +149,30 @@ window.N20_EXTRAS = function (A) {
     if (ev) { /* o envelope sai da frente a cair para a gaveta, que clareia */
       const f = Math.min(1, Math.max(0, pos));
       ev.style.transform = `translate3d(0, ${(f * (w ? 100 : 150)).toFixed(1)}px, ${(130 - f * 50 + Math.min(0, pos) * 60).toFixed(1)}px) rotateX(${(-40 * f).toFixed(1)}deg)`; ev.style.opacity = String(Math.max(0, 1 - f * 1.15)); ev.style.pointerEvents = f > .5 ? "none" : "";
-      $(".aq-d", p).style.filter = cx ? `brightness(${(1 - cx * .34).toFixed(2)})` : "";
+      $(".aq-d", p).style.filter = cx ? `brightness(${(1 - cx * .22).toFixed(2)})` : "";
     }
     $$(".aq-f", p).forEach((el) => {
       const i = +el.dataset.i, d = i - pos, b = Math.max(0, d), f = Math.min(1, Math.max(0, -d)), sobe = Math.max(0, 1 - Math.abs(d)) * (w ? 20 : 30);
       el.style.transform = `translate3d(0, ${(f * (w ? 90 : 130) - sobe - b * (w ? 16 - cx * 8 : 19) - cx * (w ? 2 : 20)).toFixed(1)}px, ${(f * 40 - b * (w ? 34 : 46)).toFixed(1)}px) rotateX(${(-46 * f).toFixed(1)}deg)`;
-      el.style.opacity = f ? String(Math.max(0, 1 - f * 1.15)) : b > (w ? 6.6 - cx * 3 : 6.6) ? "0" : "1"; el.style.pointerEvents = f > .6 ? "none" : ""; el.style.filter = b ? `brightness(${(Math.max(.62, 1 - b * .07) * (1 - cx * .34)).toFixed(2)})` : "";
+      el.style.opacity = f ? String(Math.max(0, 1 - f * 1.15)) : b > (w ? 6.6 - cx * 3 : 6.6) ? "0" : "1"; el.style.pointerEvents = f > .6 ? "none" : ""; el.style.filter = b ? `brightness(${(Math.max(.62, 1 - b * .07) * (1 - cx * .22)).toFixed(2)})` : "";
       el.classList.toggle("on", Math.round(pos) === i); el.classList.toggle("fora", f > .5);
     });
   }
   /* os textos da capa (o envelope) e da gaveta */
-  const capaCab = (livre) => `<h1>${livre ? "Abre o envelope. É&nbsp;a nossa previsão para 2027." : "O que pode sair em 2027 está neste envelope."}</h1><p>Um exame completo com os temas mais prováveis, todo resolvido. É&nbsp;uma previsão da Nota20, não uma garantia.</p>`;
-  const capaPe = (livre, n) => `<button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${livre ? "Abrir o envelope" : "Abrir com o Completo"}</button>${livre ? "" : `<p class="aq-n"><span><b>${esc(C.PRECO)}</b> uma vez, até ao exame.</span> ${C.PRECO_DEPOIS ? `<span>Depois de ${esc(C.PROMO_ATE.replace(/ de \d{4}$/, ""))}, ${esc(C.PRECO_DEPOIS)}.</span>` : A.G ? `<span>Garantia de ${A.G} dias.</span>` : ""}</p>`}<button type="button" class="pais-l" data-act="aq-mais" data-v="1">Ver os ${n} exames resolvidos</button>`;
+  const capaCab = (livre) => `<h1>${livre ? "Abre o envelope. É&nbsp;a nossa previsão para 2027." : "O que pode sair em 2027 está neste envelope."}</h1><p>Um exame completo com os temas mais prováveis<span>, todo resolvido</span>. É&nbsp;uma previsão<span> da Nota20</span>, não uma garantia.</p><p class="aq-o">Os <i>exames dos </i>outros anos também estão aqui:</p>`;
+  const capaPe = (livre) => `<button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${livre ? "Abrir o envelope" : "Abrir com o Completo"}</button>${livre ? "" : `<p class="aq-n"><span><b>${esc(C.PRECO)}</b> uma vez, até ao exame.</span> ${C.PRECO_DEPOIS ? `<span>Depois de ${esc(C.PROMO_ATE.replace(/ de \d{4}$/, ""))}, ${esc(C.PRECO_DEPOIS)}.</span>` : A.G ? `<span>Garantia de ${A.G} dias.</span>` : ""}</p>`}`;
   function gavVai(i) {
     const L = provas(), s = $(".aq"), p = document.getElementById("aq"), h = document.getElementById("aq-h"), x = document.getElementById("aq-t"); if (!s || !p) return;
     st.aqI = Math.max(0, Math.min(L.length - 1, i)); gav = st.aqI;
-    const e = L[gav], R = L.filter((y) => !y.previsto), livre = prAberta(e), parte = !livre || (e.free && !A.temMod("exames")), nova = !h.firstChild, muda = nova || s.classList.contains("capa") !== !!e.previsto, a = nova ? null : p.getBoundingClientRect();
-    if (muda) { const anos = R.map((y) => y.ano); s.classList.toggle("capa", !!e.previsto); h.innerHTML = e.previsto ? capaCab(livre) : `<h1>Os exames todos, numa gaveta.</h1><p>De ${Math.min(...anos)} a ${Math.max(...anos)}, resolvidos pergunta a pergunta.</p>`; }
-    x.innerHTML = e.previsto ? capaPe(livre, R.length) : `<b>Exame Nacional ${e.ano}</b><span>${esc(e.fase)}: ${esc(e.temas.slice(0, 2).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${!livre ? "Abrir com o Completo" : parte ? "Abrir grátis o Grupo I" : "Abrir a prova"}</button>`;
+    const e = L[gav], livre = prAberta(e), parte = !livre || (e.free && !A.temMod("exames")), nova = !h.firstChild, muda = nova || s.classList.contains("capa") !== !!e.previsto, a = nova ? null : p.getBoundingClientRect();
+    if (muda) { s.classList.toggle("capa", !!e.previsto); h.innerHTML = e.previsto ? capaCab(livre) : "<h1>Os exames todos, numa gaveta.</h1>"; }
+    $$(".aq-anos button", s).forEach((y) => y.setAttribute("aria-pressed", y.dataset.a === String(e.ano)));
+    x.innerHTML = e.previsto ? capaPe(livre) : `<b>Exame Nacional ${e.ano}</b><span>${esc(e.fase)}: ${esc(e.temas.slice(0, 2).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${!livre ? "Abrir com o Completo" : parte ? "Abrir grátis o Grupo I" : "Abrir a prova"}</button>`;
     gavPinta(gav); $$(".aq .tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? gav === 0 : gav === L.length - 1; });
     if (!muda || nova) return;
     /* a gaveta desliza do lugar onde estava para o novo */
     const b = p.getBoundingClientRect(); anima(p, [{ transform: `translate(${(a.left + a.width / 2 - b.left - b.width / 2).toFixed(1)}px, ${(a.bottom - b.bottom).toFixed(1)}px)` }, { transform: "none" }], { duration: 560, fill: "none" });
-    [h, x].forEach((y) => anima(y, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 90, easing: "ease-out", fill: "backwards" }));
+    [h.parentNode, x].forEach((y) => anima(y, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 90, easing: "ease-out", fill: "backwards" }));
     if (document.activeElement === document.body) p.focus({ preventScroll: true });
   }
   /* na primeira vez, o envelope sai de dentro da gaveta e vem para a frente */
@@ -183,7 +184,7 @@ window.N20_EXTRAS = function (A) {
   function exames() {
     const L = provas(), R = L.filter((e) => !e.previsto), P = L.find((e) => e.previsto); if (st.aqI == null) st.aqI = gavInicio(L);
     app.innerHTML = `<div class="aq"><div class="wrap">
-        <div class="tc-h" id="aq-h"></div>
+        <div class="tc-h"><div id="aq-h"></div><div class="tst-anos aq-anos" role="group" aria-label="Escolhe o ano do exame">${[...new Set(L.map((e) => e.ano))].map((a) => `<button type="button" data-act="aq-ano" data-a="${a}" data-i="${L.findIndex((e) => e.ano === a)}">${a}</button>`).join("")}</div></div>
         <div class="aq-p" id="aq" role="group" aria-roledescription="carrossel" aria-label="Exames resolvidos" tabindex="0"><div class="aq-g">
           ${L.map((e, i) => (e.previsto ? "" : `<button type="button" class="aq-f" data-act="aq-ver" data-i="${i}" tabindex="-1" style="--x:${[4, 35, 66][i % 3]}%" aria-label="${esc(e.titulo)}"><span class="aq-tr"><span class="aq-ab"><span>${e.ano}${R.filter((y) => y.ano === e.ano).length > 1 ? `, ${esc(e.fase).replace(" fase", "<i> fase</i>")}` : ""}</span></span></span>
             <span class="aq-pa"><b>Exame Nacional</b><i></i><i></i><i></i><i></i><i></i></span>
@@ -596,6 +597,7 @@ window.N20_EXTRAS = function (A) {
     "ev-bloq": (a) => { treme($(".ev-c", a) || a).then(() => A.openPaywall("simulado")); },
     "ev-n": (a) => envEscolhe(+a.dataset.i),
     "aq-ver": (a) => { const i = +a.dataset.i; if (i === st.aqI) gavAbre(); else { gavVai(i); A.haptic("leve"); } },
+    "aq-ano": (a) => { if (a.getAttribute("aria-pressed") === "true") return; gavVai(+a.dataset.i); A.haptic("leve"); },
     "aq-mais": (a) => { gavVai(st.aqI + +a.dataset.v); A.haptic("leve"); },
     "aq-abrir": gavAbre,
     "ex-comeca": () => { if (!EX) return; EX.t0 = Date.now(); EX.i = 1; EX.res = []; exGuarda(); GC.event("explicacao-comecar"); exPinta(1); },
