@@ -492,8 +492,17 @@ textarea:focus, input:focus { outline: none; border-color: var(--blue); backgrou
 .typing { display: inline-flex; gap: 5px; }
 .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); animation: dots 1s infinite; }
 .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
-.composer { display: flex; gap: 8px; align-items: flex-end; background: var(--surface); border: 2px solid var(--line); border-radius: 22px; padding: 8px; position: sticky; bottom: 90px; box-shadow: var(--shadow-lg); }
-@media (min-width: 900px) { .composer { bottom: 18px; } }
+.composer { display: flex; gap: 8px; align-items: flex-end; background: var(--surface); border: 2px solid var(--line); border-radius: 22px; padding: 8px; box-shadow: var(--shadow-lg); }
+/* a caixa fica presa em baixo sobre uma faixa da cor da página: o que passa por trás desvanece, em vez de aparecer cortado à volta dela */
+.comp-pe { position: sticky; bottom: 60px; z-index: 3; margin: -16px -12px 0; padding: 30px 12px 22px; background: linear-gradient(to bottom, transparent, var(--faixa, var(--bg)) 30px); pointer-events: none; }
+[data-theme="dark"] .comp-pe { --faixa: #15172f; } /* no escuro a página tem grão e luz por cima da cor base: esta é a cor que se vê */
+.comp-pe > .composer { pointer-events: auto; }
+/* só a mensagem nova entra, a deslizar: o salto de escala desalinhava a página nas respostas compridas */
+.msgs .msg { scroll-margin: 90px 0 186px; animation: none; }
+.msgs .msg:last-child { animation: msg-entra .32s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes msg-entra { from { opacity: 0; transform: translateY(10px); } }
+@media (max-width: 899px) { .msgs:empty { min-height: 0; } }
+@media (min-width: 900px) { .comp-pe { bottom: 0; padding-bottom: 18px; } .msgs .msg { scroll-margin-bottom: 126px; } }
 .composer textarea { border: 0; background: transparent; min-height: 46px; max-height: 160px; }
 .suggest { display: grid; gap: 10px; }
 @media (min-width: 640px) { .suggest { grid-template-columns: 1fr 1fr; } }

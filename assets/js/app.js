@@ -1269,11 +1269,18 @@
 
   /* ---------- markdown mínimo (respostas da IA) ---------- */
   function md(text) {
+    const LI = /^\s*[-•*]\s+/;
     return esc(text).split(/\n{2,}/).map((b) => {
-      const lines = b.split("\n");
-      if (lines.every((l) => /^\s*[-•*]\s+/.test(l))) return "<ul>" + lines.map((l) => "<li>" + l.replace(/^\s*[-•*]\s+/, "") + "</li>").join("") + "</ul>";
-      return "<p>" + lines.join("<br>") + "</p>";
-    }).join("").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      /* cada bloco pode misturar frases e listas («Repara:» e logo a seguir os pontos) */
+      const partes = [];
+      b.split("\n").forEach((l) => {
+        const li = LI.test(l), u = partes[partes.length - 1];
+        if (u && u.li === li) u.l.push(l); else partes.push({ li, l: [l] });
+      });
+      return partes.map((p) => p.li ? "<ul>" + p.l.map((l) => "<li>" + l.replace(LI, "") + "</li>").join("") + "</ul>" : "<p>" + p.l.join("<br>") + "</p>").join("");
+    }).join("").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      /* *Os Maias* → itálico; um asterisco solto (frase agramatical em gramática) fica como está */
+      .replace(/(^|[\s(\[«“‘>;/—–-])\*(?=[^\s*])([^*\n<]*[^\s*<])\*(?=$|[\s.,;:!?)\]»”’<&/…—–-])/g, "$1<em>$2</em>");
   }
 
   /* ---------- animações ao aparecer e contadores ---------- */
@@ -2194,7 +2201,7 @@
   function precosHTML() {
     const pl = planoAtual(), d = convDias();
     const [t, p] = {
-      gratis: ["Escolhe o teu plano.", "Começa grátis, paga uma vez até ao exame ou mês a mês. O plano Completo custa menos do que uma hora e meia de explicação."],
+      gratis: ["Escolhe o teu plano.", "Começa grátis, paga uma vez até ao exame ou mês a mês. O plano Completo custa menos do que duas horas de explicação."],
       teste: ["Fica com tudo até ao exame.", `${d === 1 ? "É o último dia do teu Completo grátis" : `O teu Completo grátis acaba daqui a ${d} dias`}. Escolhe como queres continuar: o teu progresso fica guardado.`],
       mensal: ["Tens o plano Mensal.", "Se vais estudar até ao exame, podes passar para o pagamento único."],
       completo: [temPlus() ? "Tens o Nota20+." : "Já tens o plano Completo.", `Está tudo desbloqueado até ${esc(C.ACESSO_ATE)}. Não tens de pagar mais nada.`]
@@ -4023,7 +4030,7 @@
 
       <section class="pais-price rv">
         <div><span class="eyebrow">${ic("crown", 'width="18" height="18"')} Quanto custa</span>
-          <h2>Menos do que uma hora de explicação</h2>
+          <h2>Menos do que duas horas de explicação</h2>
           <p>Uma hora de explicação no secundário custa, em média, entre 15 € e 30 €. A Nota20 custa <b>${esc(C.PRECO)}</b>, num pagamento único, com acesso ${esc(C.ACESSO_ATE)}. Não substitui um bom professor, mas está disponível todos os dias.</p>
           ${G ? `<div class="guarantee">${ic("shield")}<span><b>Garantia de ${G} dias</b>Se não for útil para o seu filho, devolvemos o dinheiro.</span></div>` : ""}
           <div class="row" style="margin-top:14px"><a class="btn btn-primary" href="#precos">Ver o plano Completo</a><a class="btn btn-ghost" href="#plano">Experimentar grátis</a></div></div>
@@ -4475,12 +4482,11 @@
       ${!pending && !ready ? `<div class="empty"><span>O explicador ainda não está ligado nesta versão. Enquanto isso, encontras as respostas mais pedidas nos <a href="#estudar">tópicos</a>.</span></div>` : ""}
       ${ready ? `<div class="chat">
         <div class="suggest" ${msgs.length ? "hidden" : ""}>${SUGESTOES.map(([c, i, s]) => `<button type="button" data-act="suggest" data-q="${esc(s)}"><span class="ti ${c}">${ic(i)}</span><span>${esc(s)}</span></button>`).join("")}</div>
-        <div class="msgs" id="msgs">${msgs.map((m) => `<div class="msg ${m.role === "user" ? "me" : "bot"}">${m.role === "user" ? esc(m.content) : md(m.content)}</div>`).join("")}</div>
-        <form class="composer" id="composer"><label class="sr" for="ask">A tua pergunta</label>
+        <div class="msgs" id="msgs">${msgs.map((m) => `<div class="msg ${m.role === "user" ? "me" : "bot"}">${m.role === "user" ? esc(m.content) : md(m.content)}</div>`).join("")}</div></div>
+        <div class="comp-pe"><form class="composer" id="composer"><label class="sr" for="ask">A tua pergunta</label>
           <textarea id="ask" rows="1" placeholder="Escreve a tua dúvida…" required></textarea>
-          <button class="btn btn-primary btn-sm" type="submit">Enviar ${ic("arrow")}</button></form>
-        ${msgs.length ? `<button class="btn btn-soft btn-sm" type="button" data-act="chat-clear" style="justify-self:start">Nova conversa</button>` : ""}
-      </div>` : ""}
+          <button class="btn btn-primary btn-sm" type="submit">Enviar ${ic("arrow")}</button></form></div>
+        ${msgs.length ? `<button class="btn btn-soft btn-sm" type="button" data-act="chat-clear">Nova conversa</button>` : ""}` : ""}
     </div>`;
     const pre = ssGet("n20:ask");
     if (pre && ready) {
@@ -4516,7 +4522,8 @@
     store.set("chat", st.chat.slice(-40));
     chatBusy = false;
     renderTutor();
-    const last = $("#msgs .msg:last-child"); if (last) last.scrollIntoView({ block: "end" });
+    /* resposta que cabe no ecrã: mostra-a inteira, acima da caixa; mais comprida: abre no princípio, para se ler de cima */
+    const last = $("#msgs .msg:last-child"); if (last) last.scrollIntoView({ block: last.offsetHeight > innerHeight - 280 ? "start" : "end" });
   }
 
   /* ---------- modal ---------- */
