@@ -84,9 +84,9 @@ window.N20_EXTRAS = function (A) {
      ENVELOPE DO EXAME: os simulados abrem como no dia da prova
      ============================================================ */
   function envelope(sm, o = {}) {
-    return `<div class="ev ${o.bloq ? "bloq" : ""}" id="ev" role="button" tabindex="0" data-act="${o.bloq ? "ev-bloq" : "ev-abrir"}" ${o.id ? `data-id="${o.id}"` : ""} aria-label="${o.bloq ? "Envelope fechado: faz parte do plano Completo" : `Abrir o envelope: ${esc(sm)}`}">
+    return `<div class="ev ${o.bloq ? "bloq" : ""}" id="ev" role="button" tabindex="${o.gaveta ? -1 : 0}" data-act="${o.gaveta ? "aq-ver" : o.bloq ? "ev-bloq" : "ev-abrir"}" ${o.gaveta ? `data-i="0"` : o.id ? `data-id="${o.id}"` : ""} aria-label="${o.bloq ? "Envelope fechado: faz parte do plano Completo" : `Abrir o envelope: ${esc(sm)}`}">
       <div class="ev-c"><div class="ev-v"></div><div class="ev-p"><b>Exame de Português</b><em>${esc(sm)}</em><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="ev-a"></div><div class="ev-b"><span><small>Prova 639</small><b id="ev-t">${esc(sm)}</b><small>120 minutos</small></span></div><div class="ev-t"></div>
+        <div class="ev-a"></div><div class="ev-b"><span><small>Prova 639</small><b id="ev-t">${esc(sm)}</b><small>${o.gaveta ? "Previsão da Nota20" : "120 minutos"}</small></span></div><div class="ev-t"></div>
         <div class="ev-s">${o.bloq ? ic("lock") : "<b>20</b>"}</div></div><div class="ev-o"></div></div>`;
   }
   function simuladoIntro(SIMS) {
@@ -107,7 +107,7 @@ window.N20_EXTRAS = function (A) {
   }
   function envTilt() {
     const ev = document.getElementById("ev"); if (!ev || REDUCED || A.TOQUE) return;
-    const c = $(".ev-c", ev), z = ev.closest(".evp") || ev;
+    const c = $(".ev-c", ev), z = ev.closest(".evp, .aq") || ev;
     z.addEventListener("pointermove", (e) => { if (ev.classList.contains("abre")) return; const r = ev.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / innerWidth, y = (e.clientY - r.top - r.height / 2) / innerHeight; c.style.transform = `rotateX(${8 - y * 16}deg) rotateY(${-14 + x * 30}deg)`; });
     z.addEventListener("pointerleave", () => { c.style.transform = ""; });
   }
@@ -119,53 +119,83 @@ window.N20_EXTRAS = function (A) {
   }
   /* o selo parte, a aba sobe e a prova sai; carregar outra vez salta a animação */
   let evSalta = null;
-  async function envAbre(id) {
-    const ev = document.getElementById("ev"), segue = () => { evSalta = null; const f = $(".ev-br"); A.simStart(id); if (f) anima(f, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 }).then(() => f.remove()); };
+  async function envAbre(abre) {
+    const ev = document.getElementById("ev"), segue = () => { evSalta = null; const f = $(".ev-br"); abre(); if (f) anima(f, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 }).then(() => f.remove()); };
     if (evSalta) { evSalta(); return; }
-    if (!ev || REDUCED) { A.simStart(id); return; }
+    if (!ev || REDUCED) { abre(); return; }
     GC.event("envelope-abrir"); let fim = false; evSalta = () => { if (!fim) { fim = true; segue(); } };
     ev.classList.add("abre"); const r = ev.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) ev.scrollIntoView({ block: "center", behavior: "smooth" });
-    A.haptic("leve"); await espera(520); A.haptic("ok"); await espera(1150); if (fim) return;
+    A.haptic("leve"); await espera(520); A.haptic("ok"); await espera(1150); if (fim) return; if (!ev.isConnected) { evSalta = null; return; }
     const b = document.createElement("div"); b.className = "ev-br"; document.body.appendChild(b); await anima(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-in" }); evSalta && evSalta();
   }
   function treme(el) { A.haptic("erro"); return anima(el, [0, -9, 8, -6, 4, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 380, easing: "ease-in-out", fill: "none" }); }
 
   /* ============================================================
-     GAVETA DOS EXAMES: as provas numa gaveta de arquivo, da mais recente à mais antiga
+     GAVETA DOS EXAMES: as provas numa gaveta de arquivo, da mais recente à mais antiga.
+     À frente da gaveta está a previsão de 2027, num envelope fechado: é o que se vê ao abrir a
+     página, até a pessoa o abrir. Quem ainda não tem acesso segue dali para os preços.
      ============================================================ */
   const provas = () => D.exames.slice().sort((a, b) => (b.previsto ? 1 : 0) - (a.previsto ? 1 : 0) || b.ano - a.ano || String(a.fase).localeCompare(String(b.fase)));
   const prAberta = (e) => e.free || A.temMod("exames");
-  let gav = 0;
+  let gav = 0, hAgora = location.hash, hAntes = "", evSaiu = false;
+  /* cada vez que se entra na página escolhe-se de novo o que fica à frente (redesenhar a página não conta) */
+  addEventListener("hashchange", () => { if (location.hash === hAgora) return; hAntes = hAgora; hAgora = location.hash; if (hAgora === "#exames") st.aqI = null; });
+  function gavInicio(L) {
+    const v = L.findIndex((e) => "#e-" + e.id === hAntes.split("/")[0]); if (v >= 0) return v; /* voltou de uma prova: fica nela */
+    return L[0].previsto && (!prAberta(L[0]) || !store.get("envPrev", 0)) ? 0 : Math.max(0, L.findIndex((e) => !e.previsto));
+  }
   function gavPinta(pos, solto) {
-    const p = document.getElementById("aq"); if (!p) return; const w = innerWidth < 760; p.classList.toggle("arrasta", !!solto);
-    $$(".aq-f", p).forEach((el, i) => {
-      const d = i - pos, b = Math.max(0, d), f = Math.min(1, Math.max(0, -d)), sobe = Math.max(0, 1 - Math.abs(d)) * (w ? 20 : 30);
-      el.style.transform = `translate3d(0, ${(f * (w ? 90 : 130) - sobe - b * (w ? 16 : 19)).toFixed(1)}px, ${(f * 40 - b * (w ? 34 : 46)).toFixed(1)}px) rotateX(${(-46 * f).toFixed(1)}deg)`;
-      el.style.opacity = f ? String(Math.max(0, 1 - f * 1.15)) : b > 6.6 ? "0" : "1"; el.style.pointerEvents = f > .6 ? "none" : ""; el.style.filter = b ? `brightness(${Math.max(.62, 1 - b * .07).toFixed(2)})` : "";
+    const p = document.getElementById("aq"); if (!p) return; const w = innerWidth < 760, ev = $(".aq-e", p), cx = ev ? Math.max(0, 1 - Math.abs(pos)) : 0; p.classList.toggle("arrasta", !!solto);
+    if (ev) { /* o envelope sai da frente a cair para a gaveta, que clareia */
+      const f = Math.min(1, Math.max(0, pos));
+      ev.style.transform = `translate3d(0, ${(f * (w ? 100 : 150)).toFixed(1)}px, ${(130 - f * 50 + Math.min(0, pos) * 60).toFixed(1)}px) rotateX(${(-40 * f).toFixed(1)}deg)`; ev.style.opacity = String(Math.max(0, 1 - f * 1.15)); ev.style.pointerEvents = f > .5 ? "none" : "";
+      $(".aq-d", p).style.filter = cx ? `brightness(${(1 - cx * .34).toFixed(2)})` : "";
+    }
+    $$(".aq-f", p).forEach((el) => {
+      const i = +el.dataset.i, d = i - pos, b = Math.max(0, d), f = Math.min(1, Math.max(0, -d)), sobe = Math.max(0, 1 - Math.abs(d)) * (w ? 20 : 30);
+      el.style.transform = `translate3d(0, ${(f * (w ? 90 : 130) - sobe - b * (w ? 16 - cx * 8 : 19) - cx * (w ? 2 : 20)).toFixed(1)}px, ${(f * 40 - b * (w ? 34 : 46)).toFixed(1)}px) rotateX(${(-46 * f).toFixed(1)}deg)`;
+      el.style.opacity = f ? String(Math.max(0, 1 - f * 1.15)) : b > (w ? 6.6 - cx * 3 : 6.6) ? "0" : "1"; el.style.pointerEvents = f > .6 ? "none" : ""; el.style.filter = b ? `brightness(${(Math.max(.62, 1 - b * .07) * (1 - cx * .34)).toFixed(2)})` : "";
       el.classList.toggle("on", Math.round(pos) === i); el.classList.toggle("fora", f > .5);
     });
   }
+  /* os textos da capa (o envelope) e da gaveta */
+  const capaCab = (livre) => `<h1>${livre ? "Abre o envelope. É&nbsp;a nossa previsão para 2027." : "O que pode sair em 2027 está neste envelope."}</h1><p>Um exame completo com os temas mais prováveis, todo resolvido. É&nbsp;uma previsão da Nota20, não uma garantia.</p>`;
+  const capaPe = (livre, n) => `<button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${livre ? "Abrir o envelope" : "Abrir com o Completo"}</button>${livre ? "" : `<p class="aq-n"><span><b>${esc(C.PRECO)}</b> uma vez, até ao exame.</span> ${C.PRECO_DEPOIS ? `<span>Depois de ${esc(C.PROMO_ATE.replace(/ de \d{4}$/, ""))}, ${esc(C.PRECO_DEPOIS)}.</span>` : A.G ? `<span>Garantia de ${A.G} dias.</span>` : ""}</p>`}<button type="button" class="pais-l" data-act="aq-mais" data-v="1">Ver os ${n} exames resolvidos</button>`;
   function gavVai(i) {
-    const L = provas(); st.aqI = Math.max(0, Math.min(L.length - 1, i)); gav = st.aqI; gavPinta(gav);
-    const e = L[gav], x = document.getElementById("aq-t"), livre = prAberta(e), parte = !livre || (e.free && !A.temMod("exames"));
-    if (x) x.innerHTML = `<b>${e.previsto ? "Exame Previsto 2027" : `Exame Nacional ${e.ano}`}</b><span>${e.previsto ? "" : `${esc(e.fase)}: `}${esc(e.temas.slice(0, 2).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${!livre ? "Abrir com o Completo" : parte ? "Abrir grátis o Grupo I" : "Abrir a prova"}</button>`;
-    $$(".aq .tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? gav === 0 : gav === L.length - 1; });
+    const L = provas(), s = $(".aq"), p = document.getElementById("aq"), h = document.getElementById("aq-h"), x = document.getElementById("aq-t"); if (!s || !p) return;
+    st.aqI = Math.max(0, Math.min(L.length - 1, i)); gav = st.aqI;
+    const e = L[gav], R = L.filter((y) => !y.previsto), livre = prAberta(e), parte = !livre || (e.free && !A.temMod("exames")), nova = !h.firstChild, muda = nova || s.classList.contains("capa") !== !!e.previsto, a = nova ? null : p.getBoundingClientRect();
+    if (muda) { const anos = R.map((y) => y.ano); s.classList.toggle("capa", !!e.previsto); h.innerHTML = e.previsto ? capaCab(livre) : `<h1>Os exames todos, numa gaveta.</h1><p>De ${Math.min(...anos)} a ${Math.max(...anos)}, resolvidos pergunta a pergunta.</p>`; }
+    x.innerHTML = e.previsto ? capaPe(livre, R.length) : `<b>Exame Nacional ${e.ano}</b><span>${esc(e.fase)}: ${esc(e.temas.slice(0, 2).join(", "))}</span><button type="button" class="btn btn-ouro ld-big" data-act="aq-abrir">${!livre ? "Abrir com o Completo" : parte ? "Abrir grátis o Grupo I" : "Abrir a prova"}</button>`;
+    gavPinta(gav); $$(".aq .tc-s").forEach((b) => { b.disabled = b.dataset.v === "-1" ? gav === 0 : gav === L.length - 1; });
+    if (!muda || nova) return;
+    /* a gaveta desliza do lugar onde estava para o novo */
+    const b = p.getBoundingClientRect(); anima(p, [{ transform: `translate(${(a.left + a.width / 2 - b.left - b.width / 2).toFixed(1)}px, ${(a.bottom - b.bottom).toFixed(1)}px)` }, { transform: "none" }], { duration: 560, fill: "none" });
+    [h, x].forEach((y) => anima(y, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 90, easing: "ease-out", fill: "backwards" }));
+    if (document.activeElement === document.body) p.focus({ preventScroll: true });
+  }
+  /* na primeira vez, o envelope sai de dentro da gaveta e vem para a frente */
+  function gavMostra() {
+    const e = $(".aq.capa .aq-e"); if (!e || evSaiu || REDUCED) return; evSaiu = true; const y = innerWidth < 760 ? .66 : 1;
+    gavPinta(1); e.getBoundingClientRect(); gavPinta(0);
+    anima(e, [{ transform: `translate3d(0, ${54 * y}px, 12px) scale(.84)`, opacity: 0 }, { transform: `translate3d(0, ${10 * y}px, 18px) scale(.9)`, opacity: 1, offset: .22 }, { transform: `translate3d(0, ${-84 * y}px, 40px)`, opacity: 1, offset: .56, easing: "cubic-bezier(.45, 0, .2, 1)" }, { transform: e.style.transform, opacity: 1 }], { duration: 1050, easing: "cubic-bezier(.3, .7, .3, 1)", fill: "none" });
   }
   function exames() {
-    const L = provas(), R = L.filter((e) => !e.previsto), anos = R.map((e) => e.ano); if (st.aqI == null) st.aqI = Math.max(0, L.findIndex((e) => !e.previsto));
+    const L = provas(), R = L.filter((e) => !e.previsto), P = L.find((e) => e.previsto); if (st.aqI == null) st.aqI = gavInicio(L);
     app.innerHTML = `<div class="aq"><div class="wrap">
-        <div class="tc-h"><h1>Os exames todos, numa gaveta.</h1><p>De ${Math.min(...anos)} a ${Math.max(...anos)}, resolvidos pergunta a pergunta.</p></div>
+        <div class="tc-h" id="aq-h"></div>
         <div class="aq-p" id="aq" role="group" aria-roledescription="carrossel" aria-label="Exames resolvidos" tabindex="0"><div class="aq-g">
-          ${L.map((e, i) => `<button type="button" class="aq-f ${e.previsto ? "ouro" : ""}" data-act="aq-ver" data-i="${i}" tabindex="-1" style="--x:${[4, 35, 66][i % 3]}%" aria-label="${esc(e.titulo)}"><span class="aq-tr"><span class="aq-ab">${e.previsto ? "2027" : `<span>${e.ano}${R.filter((y) => y.ano === e.ano).length > 1 ? `, ${esc(e.fase).replace(" fase", "<i> fase</i>")}` : ""}</span>`}</span></span>
-            <span class="aq-pa"><b>${e.previsto ? "Exame Previsto" : "Exame Nacional"}</b><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="aq-fr"><em>${e.ano}</em><small>${e.previsto ? "Os temas mais prováveis" : esc(e.fase)}</small><u>${e.previsto ? "Previsão" : "Resolvido"}</u>${prAberta(e) ? "" : `<s>${ic("lock")}</s>`}</span></button>`).join("")}
-          <div class="aq-d" aria-hidden="true"><span>Português, prova 639</span><i></i></div></div></div>
+          ${L.map((e, i) => (e.previsto ? "" : `<button type="button" class="aq-f" data-act="aq-ver" data-i="${i}" tabindex="-1" style="--x:${[4, 35, 66][i % 3]}%" aria-label="${esc(e.titulo)}"><span class="aq-tr"><span class="aq-ab"><span>${e.ano}${R.filter((y) => y.ano === e.ano).length > 1 ? `, ${esc(e.fase).replace(" fase", "<i> fase</i>")}` : ""}</span></span></span>
+            <span class="aq-pa"><b>Exame Nacional</b><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="aq-fr"><em>${e.ano}</em><small>${esc(e.fase)}</small><u>Resolvido</u>${prAberta(e) ? "" : `<s>${ic("lock")}</s>`}</span></button>`)).join("")}
+          <div class="aq-d" aria-hidden="true"><span>Português, prova 639</span><i></i></div>
+          ${P ? `<div class="aq-e">${envelope("Exame Previsto 2027", { gaveta: true, bloq: !prAberta(P) })}</div>` : ""}</div></div>
         <div class="tc-b"><button type="button" class="tc-s" data-act="aq-mais" data-v="-1" aria-label="Exame anterior">${ic("arrow")}</button><div class="tc-t" id="aq-t" aria-live="polite"></div><button type="button" class="tc-s" data-act="aq-mais" data-v="1" aria-label="Exame seguinte">${ic("arrow")}</button></div>
       </div></div>
       <div class="wrap aq-x"><details><summary>Ver em lista</summary><ul>${L.map((e) => `<li><a href="#e-${e.id}"><b>${e.previsto ? "Exame Previsto 2027" : `${e.ano}, ${esc(e.fase)}`}</b><span>${esc(e.temas.join(", "))}</span>${prAberta(e) ? "" : ic("lock")}</a></li>`).join("")}</ul></details>
         <div class="aq-lk"><a href="#simulado"><b>Fazer um simulado</b><span>${A.SIMS.length} provas originais, com 120 minutos e nota no fim.</span></a><a href="#provaveis"><b>O que saiu em cada ano</b><span>O mapa das ${A.nProvas} provas e os temas mais prováveis de 2027.</span></a></div>
         <p class="small muted">Os enunciados e os critérios oficiais são do EduQA e abrem por ligação. As resoluções são da Nota20.</p></div>`;
-    gavVai(st.aqI); const p = document.getElementById("aq"); let x0 = null, i0 = 0, mexeu = false;
+    gavVai(st.aqI); envTilt(); gavMostra(); const p = document.getElementById("aq"); let x0 = null, i0 = 0, mexeu = false;
     p.addEventListener("pointerdown", (e) => { if (e.button) return; x0 = e.clientX; i0 = gav; mexeu = false; });
     p.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; if (!mexeu && Math.abs(dx) > 7) { mexeu = true; try { p.setPointerCapture(e.pointerId); } catch (er) { /* segue */ } } if (mexeu) { gav = Math.max(-.3, Math.min(L.length - .7, i0 - dx / (innerWidth < 760 ? 95 : 130))); gavPinta(gav, true); } });
     const larga = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (mexeu) { const n = Math.round(gav); gavVai(n === i0 && Math.abs(dx) > 40 ? i0 - Math.sign(dx) : n); A.haptic("leve"); } };
@@ -174,8 +204,10 @@ window.N20_EXTRAS = function (A) {
     p.addEventListener("keydown", (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); gavVai(st.aqI + k); } else if (e.key === "Enter" && e.target === p) { e.preventDefault(); gavAbre(); } });
   }
   function gavAbre() {
-    const e = provas()[st.aqI], el = $(".aq-f.on"), ir = () => { location.hash = "#e-" + e.id; };
-    if (!prAberta(e)) { GC.event("exame-bloqueado"); if (el && !REDUCED) treme(el).then(() => A.openPaywall(e.previsto ? "previsto" : "exame")); else A.openPaywall(e.previsto ? "previsto" : "exame"); return; }
+    const e = provas()[st.aqI], livre = prAberta(e), el = e.previsto ? $("#ev .ev-c") : $(".aq-f.on"), ir = () => { location.hash = "#e-" + e.id; };
+    if (e.previsto && !livre) { GC.event("envelope-precos"); treme(el).then(() => { if (el && el.isConnected) location.hash = "#precos"; }); return; }
+    if (e.previsto) { if (!evSalta) GC.event("exame-abrir", { exame: e.id }); store.set("envPrev", 1); $(".aq").classList.add("abrindo"); envAbre(ir); return; }
+    if (!livre) { GC.event("exame-bloqueado"); if (el && !REDUCED) treme(el).then(() => A.openPaywall("exame")); else A.openPaywall("exame"); return; }
     GC.event("exame-abrir", { exame: e.id }); if (REDUCED || !el) { ir(); return; } if (el.classList.contains("abre")) return;
     A.haptic("leve"); el.classList.add("abre"); $(".aq").classList.add("abrindo"); setTimeout(ir, 1080);
   }
@@ -560,7 +592,7 @@ window.N20_EXTRAS = function (A) {
   const acts = {
     "bj-outro": (a) => outroTeste(a.dataset.m),
     "bj-seguinte": (a) => { const m = a.dataset.m; if (st.sim && st.sim.submitted) { st.sim = null; A.saveSim(); } mesa(m, true); const h = "#testes-prontos/" + m; if (location.hash !== h) location.hash = h; else A.route(); setTimeout(() => baralhar(), 60); },
-    "ev-abrir": (a) => { const id = a.dataset.id; if (id) envAbre(id); },
+    "ev-abrir": (a) => { const id = a.dataset.id; if (id) envAbre(() => A.simStart(id)); },
     "ev-bloq": (a) => { treme($(".ev-c", a) || a).then(() => A.openPaywall("simulado")); },
     "ev-n": (a) => envEscolhe(+a.dataset.i),
     "aq-ver": (a) => { const i = +a.dataset.i; if (i === st.aqI) gavAbre(); else { gavVai(i); A.haptic("leve"); } },
